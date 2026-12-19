@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Post } from '../models/Post.js';
 import { User } from '../models/User.js';
 
 export async function connectDatabase(uri) {
@@ -9,7 +10,7 @@ export async function connectDatabase(uri) {
   });
 
   // Ensure the unique username and email indexes exist before accepting signups.
-  await User.init();
+  await Promise.all([User.init(), Post.init()]);
 }
 
 export async function disconnectDatabase() {

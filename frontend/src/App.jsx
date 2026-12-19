@@ -6,11 +6,14 @@ import { Toaster, toast } from 'sonner';
 import { useTheme } from './hooks/useTheme.js';
 import { useAuth } from './features/auth/useAuth.js';
 import { authKey, readAuthError, signOut } from './features/auth/authApi.js';
-import { FoundationPage } from './pages/FoundationPage.jsx';
+import { FeedPage } from './pages/FeedPage.jsx';
 import styles from './App.module.css';
 
 const LoginPage = lazy(() =>
   import('./pages/LoginPage.jsx').then((module) => ({ default: module.LoginPage })),
+);
+const PostDetailPage = lazy(() =>
+  import('./pages/PostDetailPage.jsx').then((module) => ({ default: module.PostDetailPage })),
 );
 const SignupPage = lazy(() =>
   import('./pages/SignupPage.jsx').then((module) => ({ default: module.SignupPage })),
@@ -82,7 +85,8 @@ export default function App() {
       <main className={styles.main}>
         <Suspense fallback={<p role="status">Loading…</p>}>
           <Routes>
-            <Route path="/" element={<FoundationPage />} />
+            <Route path="/" element={<FeedPage />} />
+            <Route path="/posts/:id" element={<PostDetailPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route

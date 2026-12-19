@@ -20,6 +20,9 @@ const envSchema = z.object({
     message: 'Use a randomly generated secret of at least 32 bytes.',
   }),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().optional(),
 });
 
 export function loadConfig(env = process.env) {
@@ -37,7 +40,21 @@ export function loadConfig(env = process.env) {
     throw new Error('FRONTEND_ORIGIN must use HTTPS in production.');
   }
 
+  const mediaFields = [
+    values.CLOUDINARY_CLOUD_NAME,
+    values.CLOUDINARY_API_KEY,
+    values.CLOUDINARY_API_SECRET,
+  ];
+  if (mediaFields.some(Boolean) && !mediaFields.every(Boolean)) {
+    throw new Error(
+      'Invalid or missing environment settings: CLOUDINARY credentials must all be set.',
+    );
+  }
+
   return {
+    media: mediaFields.every(Boolean)
+      ? { cloudName: mediaFields[0], apiKey: mediaFields[1], apiSecret: mediaFields[2] }
+      : null,
     port: values.PORT,
     isProduction,
     frontendOrigin: values.FRONTEND_ORIGIN,

@@ -2,12 +2,21 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import multer from 'multer';
 import { verifyOrigin } from './middleware/origin.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createPostRouter } from './routes/postRoutes.js';
+import { postRepository } from './services/postRepository.js';
+import { createImageService } from './services/imageService.js';
 import { userRepository } from './services/userRepository.js';
 import { ApiError, errorBody } from './utils/apiError.js';
 
-export function createApp({ config, users = userRepository }) {
+export function createApp({
+  config,
+  users = userRepository,
+  posts = postRepository,
+  media = createImageService(config.media),
+}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -24,6 +33,7 @@ export function createApp({ config, users = userRepository }) {
   });
 
   app.use('/api/auth', createAuthRouter({ config, users }));
+  app.use('/api/posts', createPostRouter({ config, users, posts, media }));
 
   app.use((_request, response) => {
     response.status(404).json(errorBody('NOT_FOUND', 'Route not found.'));
@@ -36,6 +46,15 @@ export function createApp({ config, users = userRepository }) {
 
     if (error instanceof ApiError) {
       return response.status(error.status).json(errorBody(error.code, error.message, error.fields));
+    }
+
+    if (error instanceof multer.MulterError) {
+      if (error.code === 'LIMIT_FILE_SIZE') {
+        return response
+          .status(413)
+          .json(errorBody('IMAGE_TOO_LARGE', 'Images may be at most 3 MB.'));
+      }
+      return response.status(400).json(errorBody('INVALID_UPLOAD', 'Invalid image attachment.'));
     }
 
     if (error.type === 'entity.parse.failed') {
