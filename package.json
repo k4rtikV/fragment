@@ -1,0 +1,32 @@
+{
+  "name": "fragment",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fragment — a mini social sharing application",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names api,web \"npm run dev --workspace @fragment/backend\" \"npm run dev --workspace @fragment/frontend\"",
+    "build": "npm run build --workspace @fragment/frontend",
+    "start": "npm run start --workspace @fragment/backend",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspace @fragment/backend",
+    "check": "npm run lint && npm run format:check && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
+  }
+}
