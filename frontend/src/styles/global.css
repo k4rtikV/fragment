@@ -16,6 +16,7 @@
   --accent: #c1d8da;
   --accent-contrast: #223548;
   --focus: #c1d8da;
+  --danger: #f0aeb4;
 }
 
 :root[data-theme='light'] {
@@ -28,6 +29,7 @@
   --accent: #395a70;
   --accent-contrast: #ffffff;
   --focus: #395a70;
+  --danger: #a12637;
 }
 
 * {

@@ -1,0 +1,163 @@
+.card {
+  width: min(100%, 480px);
+  margin: 20px auto;
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.card h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 2rem);
+  letter-spacing: -0.045em;
+}
+
+.description {
+  color: var(--muted);
+  margin: 8px 0 24px;
+  line-height: 1.5;
+}
+
+.form {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+}
+
+.field label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  outline: none;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--text);
+}
+
+.field input:focus {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.passwordWrap {
+  position: relative;
+}
+
+.passwordWrap .passwordInput {
+  padding-right: 48px;
+}
+
+.passwordToggle {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  right: 4px;
+  min-width: 42px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.passwordToggle:focus-visible {
+  outline-offset: -5px;
+  border-radius: 8px;
+}
+
+.fieldError,
+.hint {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.4;
+}
+
+.fieldError,
+.formError {
+  color: var(--danger);
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.formError {
+  border: 1px solid var(--danger);
+  padding: 11px 12px;
+  border-radius: 9px;
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+}
+
+.submitButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.submitButton:disabled {
+  opacity: 0.7;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 22px 0 10px;
+}
+
+.footer a {
+  font-weight: 650;
+}
+
+.guestLink {
+  display: block;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.86rem;
+  margin-top: 12px;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

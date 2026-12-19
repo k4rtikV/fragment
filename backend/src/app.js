@@ -2,15 +2,19 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { verifyOrigin } from './middleware/origin.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import { userRepository } from './services/userRepository.js';
+import { ApiError, errorBody } from './utils/apiError.js';
 
-export function createApp({ frontendOrigin = process.env.FRONTEND_ORIGIN } = {}) {
+export function createApp({ config, users = userRepository }) {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxyHops);
   app.use(helmet());
-  if (frontendOrigin) {
-    app.use(cors({ origin: frontendOrigin, credentials: true }));
-  }
+  app.use(cors({ origin: config.frontendOrigin, credentials: true }));
+  app.use(verifyOrigin(config.frontendOrigin));
   app.use(express.json({ limit: '32kb' }));
   app.use(cookieParser());
 
@@ -19,8 +23,10 @@ export function createApp({ frontendOrigin = process.env.FRONTEND_ORIGIN } = {})
     response.json({ status: 'ok', service: 'fragment-api' });
   });
 
+  app.use('/api/auth', createAuthRouter({ config, users }));
+
   app.use((_request, response) => {
-    response.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
+    response.status(404).json(errorBody('NOT_FOUND', 'Route not found.'));
   });
 
   app.use((error, _request, response, next) => {
@@ -28,22 +34,23 @@ export function createApp({ frontendOrigin = process.env.FRONTEND_ORIGIN } = {})
       return next(error);
     }
 
+    if (error instanceof ApiError) {
+      return response.status(error.status).json(errorBody(error.code, error.message, error.fields));
+    }
+
     if (error.type === 'entity.parse.failed') {
-      return response
-        .status(400)
-        .json({ error: { code: 'INVALID_JSON', message: 'Invalid JSON request body.' } });
+      return response.status(400).json(errorBody('INVALID_JSON', 'Invalid JSON request body.'));
     }
 
     if (error.type === 'entity.too.large') {
       return response
         .status(413)
-        .json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' } });
+        .json(errorBody('PAYLOAD_TOO_LARGE', 'Request body is too large.'));
     }
 
-    console.error('Unhandled API error:', error);
-    return response
-      .status(500)
-      .json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong.' } });
+    // Avoid logging complete request bodies or error objects containing credentials.
+    console.error('Unhandled API error:', error?.name ?? 'UnknownError');
+    return response.status(500).json(errorBody('INTERNAL_ERROR', 'Something went wrong.'));
   });
 
   return app;

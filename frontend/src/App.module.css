@@ -60,3 +60,55 @@
     padding: 20px 16px;
   }
 }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.signInLink {
+  color: var(--accent);
+  padding: 9px 12px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.identityName {
+  overflow: hidden;
+  max-width: 160px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 750;
+}
+
+@media (max-width: 480px) {
+  .identityName {
+    display: none;
+  }
+
+  .actions {
+    gap: 7px;
+  }
+}
