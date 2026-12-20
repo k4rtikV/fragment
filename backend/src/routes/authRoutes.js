@@ -14,6 +14,8 @@ function authLimiter(windowMs, limit, skipSuccessfulRequests = false, keyGenerat
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     skipSuccessfulRequests,
+    requestWasSuccessful: (_request, response) =>
+      response.statusCode < 400 || response.statusCode >= 500,
     ...(keyGenerator ? { keyGenerator } : {}),
     handler: (_request, response) =>
       response

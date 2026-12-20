@@ -10,8 +10,14 @@ const transientNames = new Set([
   'MongoOperationTimeoutError',
   'MongoPoolClearedError',
   'MongoTopologyClosedError',
+  'MongoWriteConcernError',
 ]);
 
 export function databaseUnavailable(error) {
-  return transientNames.has(error?.name);
+  return (
+    transientNames.has(error?.name) ||
+    error?.code === 64 ||
+    (error?.name === 'MongooseError' && /bufferCommands = false/.test(error.message)) ||
+    error?.hasErrorLabel?.('RetryableWriteError') === true
+  );
 }

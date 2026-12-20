@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
+import { createAdmission } from '../utils/admission.js';
 import { ApiError } from '../utils/apiError.js';
 
 export function createImageService(credentials, provider = cloudinary) {
   const configured = Boolean(credentials);
+  const admitProvider = createAdmission(
+    4,
+    'MEDIA_BUSY',
+    'Image processing is busy. Please try again shortly.',
+  );
   if (configured) {
     provider.config({
       cloud_name: credentials.cloudName,
@@ -20,6 +26,7 @@ export function createImageService(credentials, provider = cloudinary) {
       const result = await provider.uploader.destroy(publicId, {
         resource_type: 'image',
         invalidate: true,
+        timeout: 10_000,
       });
       return result.result === 'ok' || result.result === 'not found';
     } catch {
@@ -27,7 +34,7 @@ export function createImageService(credentials, provider = cloudinary) {
     }
   }
 
-  async function uploadImage(file) {
+  async function storeImage(file) {
     if (!configured) {
       throw new ApiError(503, 'MEDIA_UNAVAILABLE', 'Image storage is not configured.');
     }
@@ -43,6 +50,7 @@ export function createImageService(credentials, provider = cloudinary) {
             public_id: publicId,
             overwrite: false,
             unique_filename: false,
+            timeout: 30_000,
             // The server has already decoded, resized and stripped metadata.
             format: 'webp',
           },
@@ -100,5 +108,5 @@ export function createImageService(credentials, provider = cloudinary) {
     }
   }
 
-  return { uploadImage, removeImage };
+  return { uploadImage: (file) => admitProvider(() => storeImage(file)), removeImage };
 }

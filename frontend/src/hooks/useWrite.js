@@ -3,7 +3,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 // QueryClient outlives routes; a local component's isPending does not.
 export function useWrite(mutationKey, options) {
   const client = useQueryClient();
-  const mutation = useMutation({ ...options, mutationKey, retry: false });
+  const mutation = useMutation({ gcTime: 1000, ...options, mutationKey, retry: false });
   const isPending = useIsMutating({ mutationKey, exact: true }) > 0;
   const busy = () => client.isMutating({ mutationKey, exact: true }) > 0;
   return {

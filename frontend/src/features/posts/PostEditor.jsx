@@ -163,6 +163,8 @@ export function PostEditor({ user, post, onCancel, draftState }) {
       else toast.error(message);
       if (failure.response?.status === 401)
         void queryClient.invalidateQueries({ queryKey: authKey });
+    } finally {
+      mutation.reset();
     }
   }
 

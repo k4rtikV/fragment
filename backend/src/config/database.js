@@ -10,6 +10,7 @@ export async function connectDatabase(uri) {
     connectTimeoutMS: 10_000,
     socketTimeoutMS: 25_000,
     waitQueueTimeoutMS: 5_000,
+    bufferCommands: false,
   });
 
   // Ensure the unique username and email indexes exist before accepting signups.
@@ -18,4 +19,8 @@ export async function connectDatabase(uri) {
 
 export async function disconnectDatabase() {
   await mongoose.disconnect();
+}
+
+export function databaseReady() {
+  return mongoose.connection.readyState === 1;
 }

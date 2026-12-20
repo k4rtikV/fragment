@@ -2,6 +2,8 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { databaseReady } from './config/database.js';
 import multer from 'multer';
 import { verifyOrigin } from './middleware/origin.js';
 import { createAuthRouter } from './routes/authRoutes.js';
@@ -19,21 +21,48 @@ export function createApp({
   users = userRepository,
   posts = postRepository,
   media = createImageService(config.media),
+  ready = databaseReady,
 }) {
   const app = express();
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops);
   app.use(helmet());
+  app.use('/api', (_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cors({ origin: config.frontendOrigin, credentials: true }));
   app.use(verifyOrigin(config.frontendOrigin));
-  app.use(express.json({ limit: '32kb' }));
-  app.use(cookieParser());
-
   app.get('/api/health', (_request, response) => {
     response.set('Cache-Control', 'no-store');
     response.json({ status: 'ok', service: 'fragment-api' });
   });
+
+  // Liveness and readiness have separate meanings; a disconnected DB is not ready.
+  app.get('/api/ready', (_request, response) => {
+    if (!ready()) {
+      return response.status(503).json({ status: 'unavailable', service: 'fragment-api' });
+    }
+    response.json({ status: 'ready', service: 'fragment-api' });
+  });
+
+  // Bound malformed requests and invalid sessions before parsing/authentication.
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 300,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler: (_request, response) =>
+        response
+          .status(429)
+          .json(errorBody('RATE_LIMITED', 'Too many requests. Please try again later.')),
+    }),
+  );
+  app.use(express.json({ limit: '32kb' }));
+  app.use(cookieParser());
 
   app.use('/api/auth', createAuthRouter({ config, users }));
   app.use('/api/posts', createPostRouter({ config, users, posts, media }));
@@ -64,6 +93,12 @@ export function createApp({
 
     if (error.type === 'entity.parse.failed') {
       return response.status(400).json(errorBody('INVALID_JSON', 'Invalid JSON request body.'));
+    }
+
+    if (['charset.unsupported', 'encoding.unsupported'].includes(error.type)) {
+      return response
+        .status(415)
+        .json(errorBody('UNSUPPORTED_CONTENT_TYPE', 'Unsupported request encoding.'));
     }
 
     if (error.type === 'entity.too.large') {

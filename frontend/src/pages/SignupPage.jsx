@@ -40,7 +40,7 @@ export function SignupPage() {
 
   const captureView = useViewGuard();
   const transition = useWrite(authTransitionKey, {
-    gcTime: 0,
+    gcTime: 1000,
     mutationFn: ({ values, isCurrent }) =>
       withAuthLock(async () => {
         await createAccount(values);

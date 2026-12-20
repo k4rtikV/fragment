@@ -94,8 +94,12 @@ npm run check
 npm audit
 ```
 
-The default suite runs independently of a remote database using injected repositories and a simulated media provider. The optional MongoDB adapter integration tests requires a dedicated disposable MongoDB server connection via `TEST_MONGODB_URI`. Each creates and removes a uniquely named test database; the test database user must have that permission. Do not provide production database credentials for this test.
+The default suite runs independently of a remote database using injected repositories and a simulated media provider. The optional MongoDB adapter integration tests require a dedicated disposable MongoDB server connection via `TEST_MONGODB_URI`. Each creates and removes a uniquely named test database; the test database user must have that permission. Do not provide production database credentials for this test.
 
 ## Architecture
 
-The root uses npm workspaces to manage separate frontend and backend applications. Authentication uses a signed, HttpOnly cookie and bounded session records embedded inside the users collection. The only other collection is posts, with embedded author, image metadata, likes and comments. The planned production services are Vercel, Render, MongoDB Atlas and Cloudinary. Production API rewrites and the exact frontend origin will be configured during deployment. Install from the repository root so the shared validation policy and native Sharp dependencies are available to both workspaces.
+The root uses npm workspaces to manage separate frontend and backend applications. Authentication uses a signed, HttpOnly cookie and bounded session records embedded inside the users collection. The only other collection is posts, with embedded author, image metadata, likes and comments. The planned production services are Vercel, Render, MongoDB Atlas and Cloudinary. Follow [RELEASE.md](RELEASE.md) for the release configuration generator, hosting setup, and deployed acceptance checks. Install from the repository root so the shared validation policy and native Sharp dependencies are available to both workspaces.
+
+## Release candidate
+
+Phase 6.4 completes the final codebase review. See [P6_AUDIT.md](P6_AUDIT.md) for findings, test results, and residual limitations. No new social features or database collections were added. Production requires media credentials; `/api/health` is liveness and `/api/ready` reports database connection readiness. API responses are non-cacheable, including error responses. Expensive password derivations, multipart admission, image decoding, and provider uploads have process-local concurrency ceilings. These safeguards reduce resource pressure but are not a distributed abuse-prevention system or an uptime guarantee.

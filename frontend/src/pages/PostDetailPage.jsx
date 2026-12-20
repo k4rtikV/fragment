@@ -41,7 +41,17 @@ export function PostDetailPage() {
         </div>
       ) : result.isError ? (
         <div className={styles.stateCard} role="alert">
-          {postError(result.error)}
+          <p>{postError(result.error)}</p>
+          {![400, 404].includes(result.error.response?.status) && (
+            <button
+              className={styles.secondaryButton}
+              type="button"
+              disabled={result.isFetching}
+              onClick={() => result.refetch()}
+            >
+              Try again
+            </button>
+          )}
         </div>
       ) : (
         <>

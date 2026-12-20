@@ -5,6 +5,27 @@ import { ApiError } from '../utils/apiError.js';
 import { maxImageBytes } from '../../../shared/inputPolicy.js';
 import { prepareImage } from '../services/prepareImage.js';
 export { maxImageBytes };
+// Protect the small free-tier process before Multer buffers a multipart body.
+let activeUploads = 0;
+export function admitUpload(request, response, next) {
+  if (!request.is('multipart/form-data')) return next();
+  if (activeUploads >= 4) {
+    return next(
+      new ApiError(503, 'MEDIA_BUSY', 'Image processing is busy. Please try again shortly.'),
+    );
+  }
+  activeUploads++;
+  let released = false;
+  function release() {
+    if (released) return;
+    released = true;
+    activeUploads--;
+  }
+  response.once('finish', release);
+  response.once('close', release);
+  next();
+}
+
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const upload = multer({

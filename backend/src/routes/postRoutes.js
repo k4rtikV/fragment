@@ -5,7 +5,7 @@ import { createEngagementController } from '../controllers/engagementController.
 import { commentSchema } from '../validators/engagement.js';
 import { createPostController } from '../controllers/postController.js';
 import { createAuthentication } from '../middleware/authenticate.js';
-import { parsePostUpload, validateImage } from '../middleware/postUpload.js';
+import { admitUpload, parsePostUpload, validateImage } from '../middleware/postUpload.js';
 import { validateBody } from '../middleware/validate.js';
 import { errorBody } from '../utils/apiError.js';
 import { createPostSchema, editPostSchema } from '../validators/posts.js';
@@ -74,6 +74,7 @@ export function createPostRouter({ config, users, posts, media }) {
     '/',
     auth.required,
     writeLimit,
+    admitUpload,
     parsePostUpload,
     validateBody(createPostSchema),
     validateImage,
@@ -83,6 +84,7 @@ export function createPostRouter({ config, users, posts, media }) {
     '/:id',
     auth.required,
     writeLimit,
+    admitUpload,
     parsePostUpload,
     validateBody(editPostSchema),
     validateImage,

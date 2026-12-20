@@ -1,7 +1,13 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { createAdmission } from './admission.js';
 
 const deriveKey = promisify(scrypt);
+const admitPassword = createAdmission(
+  2,
+  'AUTH_BUSY',
+  'Sign-in and signup are busy. Try again shortly.',
+);
 const keyLength = 64;
 // A memory-hard configuration with a practical memory footprint on free-tier hosting.
 const options = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -11,7 +17,7 @@ export const dummyPasswordHash = `${prefix}:${Buffer.alloc(16).toString('base64u
 
 export async function hashPassword(password) {
   const salt = randomBytes(16);
-  const key = await deriveKey(password, salt, keyLength, options);
+  const key = await admitPassword(() => deriveKey(password, salt, keyLength, options));
   return `${prefix}:${salt.toString('base64url')}:${key.toString('base64url')}`;
 }
 
@@ -24,6 +30,6 @@ export async function verifyPassword(password, storedHash) {
 
   if (salt.length !== 16 || expected.length !== keyLength) return false;
 
-  const actual = await deriveKey(password, salt, keyLength, options);
+  const actual = await admitPassword(() => deriveKey(password, salt, keyLength, options));
   return timingSafeEqual(expected, actual);
 }

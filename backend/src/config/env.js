@@ -45,7 +45,7 @@ export function loadConfig(env = process.env) {
     values.CLOUDINARY_API_KEY,
     values.CLOUDINARY_API_SECRET,
   ];
-  if (mediaFields.some(Boolean) && !mediaFields.every(Boolean)) {
+  if ((isProduction || mediaFields.some(Boolean)) && !mediaFields.every(Boolean)) {
     throw new Error(
       'Invalid or missing environment settings: CLOUDINARY credentials must all be set.',
     );

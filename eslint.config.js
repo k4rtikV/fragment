@@ -8,7 +8,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['backend/**/*.js', 'eslint.config.js', 'frontend/vite.config.js'],
+    files: ['backend/**/*.js', 'scripts/**/*.js', 'eslint.config.js', 'frontend/vite.config.js'],
     languageOptions: {
       globals: globals.node,
     },
