@@ -58,7 +58,7 @@ function FeedContent({ user }) {
   const queryKey = postKeys.feedFor(user?.id, sort);
   const feed = useInfiniteQuery({
     queryKey,
-    queryFn: (context) => fetchFeed(context, sort),
+    queryFn: (context) => fetchFeed(context, sort, user?.id),
     ...(sort !== 'latest' && { staleTime: 0 }),
     initialPageParam: null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,

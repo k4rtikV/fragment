@@ -148,7 +148,7 @@ export function NotificationBell({ user }) {
   const [open, setOpen] = useState(false);
   const inbox = useQuery({
     queryKey,
-    queryFn: fetchNotifications,
+    queryFn: (context) => fetchNotifications(context, user.id),
     staleTime: 30_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
@@ -161,7 +161,8 @@ export function NotificationBell({ user }) {
   }, [authRequired, queryClient]);
 
   const mutation = useMutation({
-    mutationFn: (event) => (event ? markNotificationRead(event) : markAllNotificationsRead()),
+    mutationFn: (event) =>
+      event ? markNotificationRead(event, user.id) : markAllNotificationsRead(user.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey, exact: true });
     },

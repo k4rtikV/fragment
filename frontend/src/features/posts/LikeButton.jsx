@@ -1,5 +1,6 @@
+import { useWrite, writeKey } from '../../hooks/useWrite.js';
 import { GuestAction } from '../auth/GuestAction.jsx';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
 import { toast } from 'sonner';
 import { authKey } from '../auth/authApi.js';
@@ -15,8 +16,8 @@ import styles from './Posts.module.css';
 
 export function LikeButton({ post, user }) {
   const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (liked) => setPostLike({ id: post.id, liked }),
+  const mutation = useWrite(writeKey(user?.id, 'like', post.id), {
+    mutationFn: (liked) => setPostLike({ id: post.id, viewerId: user?.id, liked }),
     onSuccess: async (engagement) => {
       const apply = (item) => (item?.id === post.id ? { ...item, ...engagement } : item);
       queryClient.setQueriesData(

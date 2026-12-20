@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useWrite, writeKey } from '../../hooks/useWrite.js';
+import { finishPublishedDraft } from './draftStore.js';
 import { Avatar } from './Avatar.jsx';
 import { usePostDraft } from './usePostDraft.js';
 import { profileKeys } from '../profiles/profilesApi.js';
@@ -33,7 +35,6 @@ export function PostEditor({ user, post, onCancel, draftState }) {
   const [imageAction, setImageAction] = useState('keep');
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
-  const [saving, setSaving] = useState(false);
   const [checkingImage, setCheckingImage] = useState(false);
   const [selectedImageSize, setSelectedImageSize] = useState(null);
   const mounted = useRef(false);
@@ -44,10 +45,34 @@ export function PostEditor({ user, post, onCancel, draftState }) {
       mounted.current = false;
     };
   }, []);
-  const mutation = useMutation({
+  const mutation = useWrite(writeKey(user.id, editing ? 'post-change' : 'create-post', post?.id), {
     mutationFn: (values) =>
-      editing ? updatePost({ ...values, id: post.id, version }) : createPost(values),
+      editing
+        ? updatePost({ ...values, id: post.id, version, viewerId: user.id })
+        : createPost({ ...values, viewerId: user.id }),
+    onSuccess: async (saved, values) => {
+      if (!editing) {
+        try {
+          await finishPublishedDraft(user.id, values.revision);
+        } catch {
+          toast.warning('Post published. Local draft storage could not be cleared.');
+        }
+        if (mounted.current) {
+          setImageAction('keep');
+          setConfirmDiscard(false);
+        }
+      }
+      if (queryClient.getQueryData(authKey)?.id === user.id)
+        queryClient.setQueryData(postKeys.detailFor(saved.id, user.id), saved);
+      await Promise.all([
+        refreshPostQueries(queryClient, saved.id),
+        queryClient.invalidateQueries({ queryKey: profileKeys.detail(user.username) }),
+      ]);
+      toast.success(editing ? 'Post updated.' : 'Post published.');
+      if (editing && mounted.current) onCancel?.();
+    },
   });
+  const saving = mutation.isPending;
 
   useEffect(() => {
     if (editing) textareaRef.current?.focus();
@@ -124,34 +149,20 @@ export function PostEditor({ user, post, onCancel, draftState }) {
   async function submit(event) {
     event.preventDefault();
     if (!canSubmit) return;
-    setSaving(true);
     setError(null);
-
     try {
-      const saved = await mutation.mutateAsync({ text: text.trim(), image: file, imageAction });
-      // The server accepted the post. Clear the local draft before refetching,
-      // so a subsequent cache refresh failure cannot leave a published draft behind.
-      if (!editing) {
-        const cleared = await updateDraft({ text: '', file: null, collapsed: false });
-        setImageAction('keep');
-        setConfirmDiscard(false);
-        if (!cleared) toast.warning('Post published. Local draft storage could not be cleared.');
-      }
-      queryClient.setQueryData(postKeys.detailFor(saved.id, user.id), saved);
-      await Promise.all([
-        refreshPostQueries(queryClient, saved.id),
-        queryClient.invalidateQueries({ queryKey: profileKeys.detail(user.username) }),
-      ]);
-      toast.success(editing ? 'Post updated.' : 'Post published.');
-      if (editing) {
-        onCancel?.();
-      }
+      await mutation.mutateAsync({
+        text: text.trim(),
+        image: file,
+        imageAction,
+        revision: draft.revision,
+      });
     } catch (failure) {
-      setError(postError(failure));
+      const message = postError(failure);
+      if (mounted.current) setError(message);
+      else toast.error(message);
       if (failure.response?.status === 401)
         void queryClient.invalidateQueries({ queryKey: authKey });
-    } finally {
-      setSaving(false);
     }
   }
 

@@ -19,6 +19,20 @@ export function usePostDraft({ userId, editing, initialText }) {
       };
 
     let active = true;
+    let restoring = true;
+    const published = new Set();
+    function onPublished(event) {
+      if (event.detail.userId !== userId) return;
+      const { revision: publishedRevision, cleared } = event.detail;
+      published.add(publishedRevision);
+      if (restoring || current.current.revision !== publishedRevision) return;
+      revision.current += 1;
+      current.current = emptyDraft();
+      setDraft(current.current);
+      setRestoredImageSize(null);
+      setStatus(cleared ? 'idle' : 'error');
+    }
+    window.addEventListener('fragment-draft-published', onPublished);
     // Local storage should not hold the feed indefinitely if the browser stalls.
     // Leave an unread record untouched and allow posting with a storage warning.
     function storageUnavailable() {
@@ -26,6 +40,7 @@ export function usePostDraft({ userId, editing, initialText }) {
       active = false;
       clearTimeout(restoreTimeout);
       storageReady.current = false;
+      restoring = false;
       setStatus('unavailable');
     }
     const restoreTimeout = setTimeout(storageUnavailable, 4000);
@@ -40,16 +55,20 @@ export function usePostDraft({ userId, editing, initialText }) {
         }
         if (!active) return;
         clearTimeout(restoreTimeout);
-        setRestoredImageSize(imageSize);
-        current.current = saved;
-        setDraft(saved);
+        const wasPublished = published.has(saved.revision);
+        const restored = wasPublished ? emptyDraft() : saved;
+        restoring = false;
+        setRestoredImageSize(wasPublished ? null : imageSize);
+        current.current = restored;
+        setDraft(restored);
         storageReady.current = true;
-        setStatus(hasDraft(saved) ? 'saved' : 'idle');
+        setStatus(hasDraft(restored) ? 'saved' : 'idle');
       })
       .catch(storageUnavailable);
 
     return () => {
       active = false;
+      window.removeEventListener('fragment-draft-published', onPublished);
       clearTimeout(restoreTimeout);
       mounted.current = false;
     };
@@ -67,7 +86,7 @@ export function usePostDraft({ userId, editing, initialText }) {
   }, [editing, pendingContent]);
 
   async function updateDraft(patch) {
-    const next = { ...current.current, ...patch };
+    const next = { ...current.current, ...patch, revision: crypto.randomUUID() };
     if (next.file !== current.current.file) setRestoredImageSize(null);
     current.current = next;
     setDraft(next);

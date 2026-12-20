@@ -5,7 +5,7 @@ const storeName = 'drafts';
 let connection;
 
 export function emptyDraft(initialText = '') {
-  return { text: initialText, file: null, collapsed: false };
+  return { text: initialText, file: null, collapsed: false, revision: null };
 }
 
 export function hasDraft(draft) {
@@ -67,7 +67,12 @@ export async function readDraft(userId) {
   ) {
     throw new Error('The saved draft could not be restored.');
   }
-  return { text: saved.text, file: saved.file, collapsed: saved.collapsed };
+  return {
+    text: saved.text,
+    file: saved.file,
+    collapsed: saved.collapsed,
+    revision: saved.revision ?? null,
+  };
 }
 
 export function writeDraft(userId, draft) {
@@ -76,4 +81,34 @@ export function writeDraft(userId, draft) {
   return transaction('readwrite', (store) =>
     hasDraft(draft) ? store.put(draft, userId) : store.delete(userId),
   );
+}
+
+// Atomic compare-and-delete: another tab may have saved a newer draft while
+// the original request was still uploading.
+export async function finishPublishedDraft(userId, revision) {
+  let cleared = false;
+  try {
+    const database = await openDatabase();
+    cleared = await new Promise((resolve, reject) => {
+      const tx = database.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      const request = store.get(userId);
+      request.onsuccess = () => {
+        if (!request.result || (request.result.revision ?? null) === revision) {
+          store.delete(userId);
+        }
+        // A newer draft is deliberately retained.
+      };
+      tx.oncomplete = () => resolve(true);
+      tx.onabort = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error);
+    });
+    return cleared;
+  } finally {
+    window.dispatchEvent(
+      new CustomEvent('fragment-draft-published', {
+        detail: { userId, revision, cleared },
+      }),
+    );
+  }
 }

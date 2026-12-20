@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useViewGuard } from '../../hooks/useViewGuard.js';
+import { useWrite, writeKey } from '../../hooks/useWrite.js';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, Link2, MessageCircle, Pencil, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
@@ -25,9 +27,10 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const remove = useMutation({
-    mutationFn: () => deletePost(post.id),
-    onSuccess: async () => {
+  const captureView = useViewGuard();
+  const remove = useWrite(writeKey(user?.id, 'post-change', post.id), {
+    mutationFn: () => deletePost(post.id, user.id),
+    onSuccess: async (_result, isCurrent) => {
       queryClient.setQueriesData(
         { queryKey: postKeys.feed },
         (data) =>
@@ -39,12 +42,12 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
             })),
           },
       );
-      onDeleted?.();
-      queryClient.removeQueries({ queryKey: postKeys.detail(post.id) });
-      queryClient.removeQueries({ queryKey: postKeys.likes(post.id) });
-      queryClient.removeQueries({ queryKey: commentKeys.list(post.id) });
+      if (isCurrent()) onDeleted?.();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: postKeys.feed }),
+        queryClient.invalidateQueries({ queryKey: postKeys.detail(post.id) }),
+        queryClient.invalidateQueries({ queryKey: postKeys.likes(post.id) }),
+        queryClient.invalidateQueries({ queryKey: commentKeys.list(post.id) }),
         queryClient.invalidateQueries({ queryKey: profileKeys.detail(post.author.username) }),
         queryClient.invalidateQueries({ queryKey: notificationKeys.inbox(user.id) }),
       ]);
@@ -126,6 +129,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
             <div className={styles.menuPanel}>
               <button
                 type="button"
+                disabled={remove.isPending}
                 onClick={() => {
                   closeMenu();
                   setConfirmDelete(false);
@@ -137,6 +141,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
               <button
                 type="button"
                 className={styles.dangerText}
+                disabled={remove.isPending}
                 onClick={() => {
                   closeMenu();
                   setConfirmDelete(true);
@@ -182,7 +187,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
               <button
                 className={styles.dangerButton}
                 type="button"
-                onClick={() => remove.mutate()}
+                onClick={() => remove.mutate(captureView())}
                 disabled={remove.isPending}
               >
                 {remove.isPending ? 'Deleting…' : 'Delete'}

@@ -1,3 +1,5 @@
+import { useViewGuard } from '../hooks/useViewGuard.js';
+import { useWrite } from '../hooks/useWrite.js';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -9,7 +11,12 @@ import {
   SubmitButton,
   styles,
 } from '../features/auth/AuthForm.jsx';
-import { createAccount, readAuthError } from '../features/auth/authApi.js';
+import {
+  createAccount,
+  authTransitionKey,
+  withAuthLock,
+  readAuthError,
+} from '../features/auth/authApi.js';
 import { signupSchema } from '../features/auth/authSchemas.js';
 import { minSignupPasswordLength } from '../../../shared/inputPolicy.js';
 import { useAuth } from '../features/auth/useAuth.js';
@@ -31,6 +38,19 @@ export function SignupPage() {
     defaultValues: { displayName: '', username: '', email: '', password: '' },
   });
 
+  const captureView = useViewGuard();
+  const transition = useWrite(authTransitionKey, {
+    gcTime: 0,
+    mutationFn: ({ values, isCurrent }) =>
+      withAuthLock(async () => {
+        await createAccount(values);
+        toast.success('Account created. Sign in to continue.');
+        if (isCurrent())
+          navigate('/login', { replace: true, state: { email: values.email, returnTo } });
+      }),
+  });
+  const busy = isSubmitting || transition.isPending;
+
   if (auth.data) return <Navigate to={returnTo} replace />;
   if (auth.isPending) return <p role="status">Checking your session…</p>;
 
@@ -39,11 +59,14 @@ export function SignupPage() {
   }
 
   async function onSubmit(values) {
+    const isCurrent = captureView();
     try {
-      await createAccount(values);
-      toast.success('Account created. Sign in to continue.');
-      navigate('/login', { replace: true, state: { email: values.email, returnTo } });
+      await transition.mutateAsync({ values, isCurrent });
     } catch (error) {
+      if (!isCurrent()) {
+        toast.error(readAuthError(error).message);
+        return;
+      }
       const details = readAuthError(error);
       for (const [field, message] of Object.entries(details.fields)) {
         if (['displayName', 'username', 'email', 'password'].includes(field)) {
@@ -51,6 +74,8 @@ export function SignupPage() {
         }
       }
       setError('root.server', { message: details.message });
+    } finally {
+      transition.reset();
     }
   }
 
@@ -69,8 +94,8 @@ export function SignupPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate aria-busy={isSubmitting}>
-        <fieldset className={styles.form} disabled={isSubmitting}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate aria-busy={busy}>
+        <fieldset className={styles.form} disabled={busy}>
           <Field id="displayName" label="Display name" error={errors.displayName?.message}>
             <input
               id="displayName"
@@ -118,7 +143,7 @@ export function SignupPage() {
             error={errors.password?.message}
             hint={`Use at least ${minSignupPasswordLength} characters.`}
           />
-          <SubmitButton submitting={isSubmitting}>Create account</SubmitButton>
+          <SubmitButton submitting={busy}>Create account</SubmitButton>
         </fieldset>
       </form>
     </AuthCard>

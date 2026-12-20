@@ -34,12 +34,14 @@ export function ProfilePage() {
     enabled: profile.isSuccess && !auth.isPending,
     ...(showBookmarks && { staleTime: 0 }),
     queryFn: (context) =>
-      showBookmarks ? fetchBookmarks(context) : fetchProfilePosts(username, context),
+      showBookmarks
+        ? fetchBookmarks(context, auth.data?.id)
+        : fetchProfilePosts(username, context, auth.data?.id),
     initialPageParam: null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     retry: retryRead,
   });
-  const privateAccessLost = showBookmarks && feed.error?.response?.status === 401;
+  const privateAccessLost = showBookmarks && [401, 409].includes(feed.error?.response?.status);
   const posts = privateAccessLost ? [] : (feed.data?.pages.flatMap((page) => page.posts) ?? []);
 
   const refetchAuth = auth.refetch;

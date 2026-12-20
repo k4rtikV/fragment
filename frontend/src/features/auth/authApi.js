@@ -1,4 +1,4 @@
-import { api } from '../../lib/api.js';
+import { api, viewerRequest } from '../../lib/api.js';
 
 export const authKey = ['auth', 'me'];
 
@@ -22,13 +22,35 @@ export async function signIn(values) {
   return response.data.user;
 }
 
-export async function signOut() {
-  await api.post('/auth/logout');
+export async function signOut(viewerId) {
+  await api.post('/auth/logout', undefined, viewerRequest(viewerId));
 }
 
 export function readAuthError(error) {
   return {
-    message: error.response?.data?.error?.message ?? 'Unable to reach Fragment. Please try again.',
+    message:
+      error.response?.data?.error?.message ??
+      (!error.isAxiosError ? error.message : 'Unable to reach Fragment. Please try again.'),
     fields: error.response?.data?.error?.fields ?? {},
   };
+}
+
+export const authTransitionKey = ['auth-transition'];
+export const authChangeEvent = 'fragment-auth-change';
+
+export function announceAuthChange() {
+  try {
+    localStorage.setItem(authChangeEvent, crypto.randomUUID());
+  } catch {
+    // Storage may be disabled; focus revalidation and the server viewer check remain.
+  }
+}
+
+// Serialize cookie-changing operations across cooperating tabs if Web Locks is available.
+export function withAuthLock(work) {
+  if (!navigator.locks) return work();
+  return navigator.locks.request('fragment-auth-transition', { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('Another tab is changing your session. Please try again.');
+    return work();
+  });
 }

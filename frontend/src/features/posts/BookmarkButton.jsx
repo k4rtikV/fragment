@@ -1,5 +1,6 @@
+import { useWrite, writeKey } from '../../hooks/useWrite.js';
 import { GuestAction } from '../auth/GuestAction.jsx';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { authKey } from '../auth/authApi.js';
@@ -14,8 +15,8 @@ import styles from './Posts.module.css';
 
 export function BookmarkButton({ post, user }) {
   const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (bookmarked) => setPostBookmark({ id: post.id, bookmarked }),
+  const mutation = useWrite(writeKey(user?.id, 'bookmark', post.id), {
+    mutationFn: (bookmarked) => setPostBookmark({ id: post.id, viewerId: user?.id, bookmarked }),
     onSuccess: async ({ bookmarkedByMe }) => {
       const apply = (item) => (item?.id === post.id ? { ...item, bookmarkedByMe } : item);
       queryClient.setQueriesData(

@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useViewGuard } from '../../hooks/useViewGuard.js';
+import { useWrite, writeKey } from '../../hooks/useWrite.js';
 import { GuestAction } from '../auth/GuestAction.jsx';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authKey } from '../auth/authApi.js';
@@ -20,20 +22,22 @@ import styles from './Comments.module.css';
 
 import { maxCommentLength, textIssue } from '../../../../shared/inputPolicy.js';
 
-function CommentComposer({ postId }) {
+function CommentComposer({ postId, user }) {
   const [text, setText] = useState('');
   const [error, setError] = useState(null);
   const validationError = text.trim() ? textIssue(text, maxCommentLength) : null;
   const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (text) => createComment({ id: postId, text }),
+  const captureView = useViewGuard();
+  const mutation = useWrite(writeKey(user.id, 'comment', postId), {
+    mutationFn: ({ text }) => createComment({ id: postId, text, viewerId: user.id }),
     onSuccess: async () => {
       setText('');
       setError(null);
       await refreshComments(queryClient, postId);
     },
-    onError: async (error) => {
-      setError(postError(error));
+    onError: async (error, { isCurrent }) => {
+      if (isCurrent()) setError(postError(error));
+      else toast.error(postError(error));
       if (error.response?.status === 401)
         await queryClient.invalidateQueries({ queryKey: authKey });
     },
@@ -41,7 +45,8 @@ function CommentComposer({ postId }) {
 
   function submit(event) {
     event.preventDefault();
-    if (text.trim() && !validationError && !mutation.isPending) mutation.mutate(text.trim());
+    if (text.trim() && !validationError && !mutation.isPending)
+      mutation.mutate({ text: text.trim(), isCurrent: captureView() });
   }
 
   return (
@@ -108,8 +113,8 @@ function CommentItem({ comment, postId, user }) {
   }
   const queryClient = useQueryClient();
   const ownsComment = user?.id === comment.author.id;
-  const mutation = useMutation({
-    mutationFn: () => deleteComment({ id: postId, commentId: comment.id }),
+  const mutation = useWrite(writeKey(user?.id, 'delete-comment', comment.id), {
+    mutationFn: () => deleteComment({ id: postId, commentId: comment.id, viewerId: user.id }),
     onSuccess: async () => {
       // Refetch the paginated list and the post count together; avoid stale loaded pages.
       await refreshComments(queryClient, postId);
@@ -150,6 +155,7 @@ function CommentItem({ comment, postId, user }) {
               className={styles.deleteIcon}
               aria-label="Delete own comment"
               title="Delete comment"
+              disabled={mutation.isPending}
               onClick={() => setConfirm(true)}
             >
               <Trash2 size={17} aria-hidden="true" />
@@ -206,7 +212,7 @@ export function CommentsSection({ post, user }) {
         Comments <span>({post.commentsCount})</span>
       </h2>
       {user ? (
-        <CommentComposer key={user.id} postId={post.id} />
+        <CommentComposer key={user.id} postId={post.id} user={user} />
       ) : (
         <div className={styles.guestPrompt}>
           <GuestAction

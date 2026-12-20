@@ -36,3 +36,35 @@ The existing React/Express/MongoDB application remains intact. Models continue t
 - Uncertain writes must not be automatically repeated; retained media may require operational reconciliation if the write did not commit. Old assets are not retroactively sanitized.
 - Browser checks are Chromium-based; physical-device and deployed-environment verification remain open.
 - P6.3 stale-navigation/concurrency audit and P6.4 CCRA final independent audit are separate pending gates. This checkpoint does not certify those areas or production readiness.
+
+## Phase 6.3 — stale-navigation and request ownership
+
+Baseline: GitHub commit `4d3004f5c3dfa38f5e21da45c3cad693873f7623`; all 31 changed-file blobs match the P6.2 snapshot.
+
+- **Navigation ownership:** sign-in, signup, logout and post deletion capture the initiating route identity. A completed operation still updates shared data, but cannot force a redirect after a different navigation. An active detail deletion retains its normal redirect to the feed.
+- **Pending writes:** post creation, post editing/deletion, likes, bookmarks, comment creation/deletion and auth submissions use account/action/target-scoped mutation keys (or the shared auth transition key). Pending state survives route remounts, and duplicate dispatches from cooperating views in the same tab are blocked. Notification read operations remain idempotent and independently usable.
+- **Draft ownership:** the submitted text and attachment are a snapshot. Local draft records carry revisions; successful publication atomically removes only the matching revision. A remounted composer receives a publication-completion event and clears only its matching draft. Existing draft records without a revision remain readable. Newer drafts saved by another tab are not deleted.
+- **Session ownership:** client requests whose results depend on an identity carry an expected-viewer header. The API compares it with the authenticated cookie session before carrying out the operation; mismatch returns a structured 409 with no mutation. The header is a consistency check, not an authentication credential or replacement for authorization. Legacy/direct clients without the header retain cookie-based authentication. Auth state revalidates on focus and cross-tab auth events; invalid/revoked-session reads no longer clear cookies that might have been replaced by a newer login. Cooperating tabs serialize auth operations using Web Locks when supported.
+- **Interaction polish:** avatar links no longer stretch vertically to the height of a comment. Unknown network write outcomes advise refreshing before retrying.
+
+### Verification
+
+- Two added HTTP regression tests cover mismatched write and personalized-read identity, guest mismatch, no unintended post/comment/like mutations, proper viewer success, and invalid/revoked cookie reads that do not emit cookie-clearing responses.
+- The existing Node suite plus the new tests: 57 passed, seven MongoDB integration tests skipped (local database runtime unavailable).
+- Chromium with intentionally held successful API responses: composer remount during publish, no duplicate dispatch, successful draft cleanup, newer revision preserved from a second tab, pending like/bookmark across feed/detail navigation, comment remount and avatar geometry, deletion after navigation, logout after navigation, login after navigation, cookie switch with stale viewer mutation rejected and session revalidated. No uncaught page errors.
+- Previous browser suites: P6.2 input/media checks, P5.2 persistent draft checks, and P5.3 frame-by-frame refresh/footer checks rerun successfully.
+- ESLint, Prettier, and production Vite build passed; no new dependencies or collections.
+
+### Manual acceptance on the real environment
+
+1. Create a draft with text and image. Under DevTools Network throttling (e.g. Slow 4G), publish; promptly visit your profile and return to the feed. The pending composer remains disabled until the request completes. After successful publication, confirm one post and an empty composer.
+2. On a post detail page, delete one of your own disposable test posts while throttled and immediately open another available page. The completed deletion must not redirect away from your newer destination. Verify normal same-view deletion still returns to the feed.
+3. Repeat with like, bookmark, comment, and sign-in/sign-out. A pending action should not be available for duplicate submission after remount. Verify normal same-view auth behavior too.
+4. Hover or focus a comment author's avatar; its outline remains circular even with multiline comments.
+5. In two tabs of the same browser profile, change accounts in one and confirm the other revalidates on focus. Confirm existing drafts remain separated by account.
+
+### Residual limitations
+
+- These changes do not provide durable server-side exactly-once creation across a hard reload, independently submitted operations in separate tabs, or an ambiguous network failure. Refresh/check before retrying. Cross-tab auth locking requires Web Locks support; identity checks and focus/session revalidation remain the fallback.
+- Published requests that the server already accepted are allowed to complete even if the user navigates or signs out. No write is automatically replayed under a new account.
+- Atlas/Cloudinary, deployed environment, physical-device verification and the final P6.4 CCRA gate remain open. No production credentials or real user records were accessed.

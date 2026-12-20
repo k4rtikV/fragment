@@ -16,7 +16,7 @@ export function PostDetailPage() {
   const result = useQuery({
     queryKey: postKeys.detailFor(id, auth.data?.id),
     enabled: !auth.isPending,
-    queryFn: ({ signal }) => fetchPost(id, signal),
+    queryFn: ({ signal }) => fetchPost(id, signal, auth.data?.id),
     retry: (count, error) =>
       error.response?.status !== 404 && error.response?.status !== 400 && count < 1,
   });

@@ -682,6 +682,7 @@
 
 .avatarLink {
   flex-shrink: 0;
+  align-self: flex-start;
   border-radius: 50%;
   text-decoration: none;
 }

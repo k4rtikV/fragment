@@ -1,12 +1,22 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { LogOut, Moon, Sun } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { useTheme } from './hooks/useTheme.js';
 import { useAuth } from './features/auth/useAuth.js';
 import { authReturnTo } from './features/auth/returnTo.js';
-import { authKey, readAuthError, signOut } from './features/auth/authApi.js';
+import { useViewGuard } from './hooks/useViewGuard.js';
+import { useWrite } from './hooks/useWrite.js';
+import {
+  authKey,
+  authTransitionKey,
+  authChangeEvent,
+  announceAuthChange,
+  withAuthLock,
+  readAuthError,
+  signOut,
+} from './features/auth/authApi.js';
 import { FeedPage } from './pages/FeedPage.jsx';
 import { NotificationBell } from './features/notifications/NotificationBell.jsx';
 import { isViewerNotificationQuery } from './features/notifications/notificationsApi.js';
@@ -77,22 +87,45 @@ export default function App() {
     };
   }, []);
 
-  const logout = useMutation({
-    mutationFn: signOut,
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: authKey });
-      const viewerId = queryClient.getQueryData(authKey)?.id;
-      const viewerQueries = {
-        predicate: (query) =>
-          isViewerPostQuery(query, viewerId) || isViewerNotificationQuery(query, viewerId),
-      };
-      await queryClient.cancelQueries(viewerQueries);
-      queryClient.setQueryData(authKey, null);
-      queryClient.removeQueries(viewerQueries);
-      toast.success('Signed out.');
-      navigate('/', { replace: true });
+  const captureView = useViewGuard();
+  useEffect(() => {
+    function onStorage(event) {
+      if (event.key === authChangeEvent) void queryClient.invalidateQueries({ queryKey: authKey });
+    }
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [queryClient]);
+
+  // Identity changes from another tab must discard the previous private cache.
+  const previousViewer = useRef(user?.id);
+  useEffect(() => {
+    const oldViewer = previousViewer.current;
+    previousViewer.current = user?.id;
+    if (!oldViewer || oldViewer === user?.id) return;
+    const filters = {
+      predicate: (query) =>
+        isViewerPostQuery(query, oldViewer) || isViewerNotificationQuery(query, oldViewer),
+    };
+    void queryClient.cancelQueries(filters).then(() => {
+      if (queryClient.getQueryData(authKey)?.id !== oldViewer) queryClient.removeQueries(filters);
+    });
+  }, [user?.id, queryClient]);
+
+  const logout = useWrite(authTransitionKey, {
+    mutationFn: ({ viewerId, isCurrent }) =>
+      withAuthLock(async () => {
+        await queryClient.cancelQueries({ queryKey: authKey });
+        await signOut(viewerId);
+        await queryClient.cancelQueries({ queryKey: authKey });
+        queryClient.setQueryData(authKey, null);
+        announceAuthChange();
+        toast.success('Signed out.');
+        if (isCurrent()) navigate('/', { replace: true });
+      }),
+    onError: (error) => {
+      toast.error(readAuthError(error).message);
+      void queryClient.invalidateQueries({ queryKey: authKey });
     },
-    onError: (error) => toast.error(readAuthError(error).message),
   });
 
   return (
@@ -135,7 +168,7 @@ export default function App() {
                   aria-label="Sign out"
                   title="Sign out"
                   aria-busy={logout.isPending}
-                  onClick={() => logout.mutate()}
+                  onClick={() => logout.mutate({ viewerId: user.id, isCurrent: captureView() })}
                   disabled={logout.isPending}
                 >
                   <LogOut size={19} aria-hidden="true" />
@@ -168,7 +201,7 @@ export default function App() {
 
       <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.main}>
         <Suspense fallback={<p role="status">Loading…</p>}>
-          <Routes>
+          <Routes key={user?.id ?? 'guest'}>
             <Route path="/" element={<FeedPage />} />
             <Route path="/posts/:id" element={<PostDetailPage />} />
             <Route path="/users/:username" element={<ProfilePage />} />

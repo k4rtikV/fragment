@@ -1,4 +1,4 @@
-import { api } from '../../lib/api.js';
+import { api, viewerRequest } from '../../lib/api.js';
 
 export const postKeys = {
   feed: ['posts', 'feed'],
@@ -17,25 +17,29 @@ export function isViewerPostQuery({ queryKey: key }, viewerId) {
   return key[2] === 'profile' ? key[4] === viewerId : key[3] === viewerId;
 }
 
-export async function fetchFeed({ pageParam, signal }, sort = 'latest') {
+export async function fetchFeed({ pageParam, signal }, sort = 'latest', viewerId) {
   const response = await api.get('/posts', {
+    ...viewerRequest(viewerId),
     params: { limit: 10, sort, ...(pageParam && { cursor: pageParam }) },
     signal,
   });
   return response.data;
 }
 
-export async function fetchBookmarks({ pageParam, signal }) {
+export async function fetchBookmarks({ pageParam, signal }, viewerId) {
   const response = await api.get('/users/me/bookmarks', {
+    ...viewerRequest(viewerId),
     params: { limit: 10, ...(pageParam && { cursor: pageParam }) },
     signal,
   });
   return response.data;
 }
 
-export async function setPostBookmark({ id, bookmarked }) {
+export async function setPostBookmark({ id, bookmarked, viewerId }) {
   const url = `/posts/${id}/bookmark`;
-  const response = bookmarked ? await api.put(url) : await api.delete(url);
+  const response = bookmarked
+    ? await api.put(url, undefined, viewerRequest(viewerId))
+    : await api.delete(url, viewerRequest(viewerId));
   return response.data;
 }
 
@@ -47,8 +51,8 @@ export async function fetchPostLikes(id, { pageParam, signal }) {
   return response.data;
 }
 
-export async function fetchPost(id, signal) {
-  const response = await api.get(`/posts/${id}`, { signal });
+export async function fetchPost(id, signal, viewerId) {
+  const response = await api.get(`/posts/${id}`, { signal, ...viewerRequest(viewerId) });
   return response.data.post;
 }
 
@@ -59,32 +63,41 @@ function formData(text, image) {
   return body;
 }
 
-export async function createPost({ text, image }) {
-  const response = await api.post('/posts', formData(text, image));
+export async function createPost({ text, image, viewerId }) {
+  const response = await api.post('/posts', formData(text, image), viewerRequest(viewerId));
   return response.data.post;
 }
 
-export async function updatePost({ id, text, image, imageAction, version }) {
+export async function updatePost({ id, text, image, imageAction, version, viewerId }) {
   const body = formData(text, image);
   body.append('imageAction', imageAction);
   body.append('version', String(version));
-  const response = await api.patch(`/posts/${id}`, body);
+  const response = await api.patch(`/posts/${id}`, body, viewerRequest(viewerId));
   return response.data.post;
 }
 
-export async function deletePost(id) {
-  await api.delete(`/posts/${id}`);
+export async function deletePost(id, viewerId) {
+  await api.delete(`/posts/${id}`, viewerRequest(viewerId));
 }
 
 export function postError(error) {
+  if (
+    !error.response &&
+    error.isAxiosError &&
+    ['post', 'patch', 'put', 'delete'].includes(error.config?.method)
+  ) {
+    return 'The request outcome is uncertain. Refresh to check before retrying.';
+  }
   return (
     error.response?.data?.error?.message ?? 'Unable to complete your request. Please try again.'
   );
 }
 
-export async function setPostLike({ id, liked }) {
+export async function setPostLike({ id, liked, viewerId }) {
   const url = `/posts/${id}/like`;
-  const response = liked ? await api.put(url) : await api.delete(url);
+  const response = liked
+    ? await api.put(url, undefined, viewerRequest(viewerId))
+    : await api.delete(url, viewerRequest(viewerId));
   return response.data;
 }
 
