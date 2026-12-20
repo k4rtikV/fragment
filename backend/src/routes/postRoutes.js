@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { createBookmarkController } from '../controllers/bookmarkController.js';
 import { createEngagementController } from '../controllers/engagementController.js';
 import { commentSchema } from '../validators/engagement.js';
 import { createPostController } from '../controllers/postController.js';
@@ -12,7 +13,8 @@ import { createPostSchema, editPostSchema } from '../validators/posts.js';
 export function createPostRouter({ config, users, posts, media }) {
   const router = Router();
   const auth = createAuthentication({ config, users });
-  const controller = createPostController({ posts, media });
+  const controller = createPostController({ posts, media, users });
+  const bookmarks = createBookmarkController({ users, posts });
   const engagement = createEngagementController({ posts });
 
   const rateOptions = {
@@ -48,6 +50,9 @@ export function createPostRouter({ config, users, posts, media }) {
   router.get('/', readLimit, auth.optional, controller.list);
   router.get('/:id', readLimit, auth.optional, controller.get);
   router.get('/:id/comments', readLimit, engagement.listComments);
+  router.get('/:id/likes', readLimit, engagement.listLikes);
+  router.put('/:id/bookmark', auth.required, engagementLimit, bookmarks.add);
+  router.delete('/:id/bookmark', auth.required, engagementLimit, bookmarks.remove);
   router.put('/:id/like', auth.required, engagementLimit, engagement.like);
   router.delete('/:id/like', auth.required, engagementLimit, engagement.unlike);
   router.post(

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { GuestAction } from '../auth/GuestAction.jsx';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authKey } from '../auth/authApi.js';
 import { Avatar } from '../posts/Avatar.jsx';
+import { ProfileLink } from '../posts/ProfileLink.jsx';
 import { postError } from '../posts/postsApi.js';
 import { timeLabel } from '../posts/postUtils.js';
 import {
@@ -105,13 +106,19 @@ function CommentItem({ comment, postId, user }) {
 
   return (
     <article className={styles.comment} aria-label={`Comment by ${comment.author.displayName}`}>
-      <Avatar name={comment.author.displayName} />
+      <Avatar name={comment.author.displayName} username={comment.author.username} />
       <div className={styles.commentContent}>
         <header className={styles.commentHeader}>
           <div className={postStyles.author}>
-            <strong>{comment.author.displayName}</strong>
+            <strong>
+              <ProfileLink username={comment.author.username}>
+                {comment.author.displayName}
+              </ProfileLink>
+            </strong>
             <div className={postStyles.meta}>
-              <span>@{comment.author.username}</span>
+              <ProfileLink username={comment.author.username}>
+                @{comment.author.username}
+              </ProfileLink>
               <span aria-hidden="true">·</span>
               <time dateTime={comment.createdAt}>{timeLabel(comment.createdAt)}</time>
             </div>
@@ -177,12 +184,17 @@ export function CommentsSection({ post, user }) {
       {user ? (
         <CommentComposer key={user.id} postId={post.id} />
       ) : (
-        <p className={styles.guestPrompt}>
-          <Link to="/login" state={{ returnTo: `/posts/${post.id}#comments` }}>
+        <div className={styles.guestPrompt}>
+          <GuestAction
+            action="comment"
+            returnTo={`/posts/${post.id}#comments`}
+            className={styles.guestLink}
+            aria-label="Sign in to comment"
+          >
             Sign in
-          </Link>{' '}
+          </GuestAction>{' '}
           to join the conversation.
-        </p>
+        </div>
       )}
       {result.isPending ? (
         <p className={styles.status} role="status">

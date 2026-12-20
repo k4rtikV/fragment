@@ -1,3 +1,4 @@
+import { maxBookmarksPerUser } from '../../src/utils/bookmarkLimits.js';
 import { randomBytes } from 'node:crypto';
 import { createApp } from '../../src/app.js';
 
@@ -34,6 +35,7 @@ export function createMemoryUsers() {
         _id: randomBytes(12).toString('hex'),
         createdAt: new Date(),
         sessions: [],
+        bookmarks: [],
       };
       records.set(user._id, user);
       return user;
@@ -41,6 +43,13 @@ export function createMemoryUsers() {
 
     async findByEmailForLogin(email) {
       return [...records.values()].find((user) => user.email === email) ?? null;
+    },
+
+    async findPublicByUsername(username) {
+      const user = [...records.values()].find((item) => item.username === username);
+      if (!user) return null;
+      const { _id, displayName, createdAt } = user;
+      return { _id, displayName, username, createdAt };
     },
 
     async addSession(id, session) {
@@ -60,6 +69,36 @@ export function createMemoryUsers() {
         return null;
       }
       return user;
+    },
+
+    async addBookmark(id, postId) {
+      const user = records.get(String(id));
+      if (!user) return false;
+      if (user.bookmarks.includes(String(postId))) return true;
+      if (user.bookmarks.length >= maxBookmarksPerUser) return false;
+      user.bookmarks.push(String(postId));
+      return true;
+    },
+
+    async removeBookmark(id, postId) {
+      const user = records.get(String(id));
+      if (user) user.bookmarks = user.bookmarks.filter((ref) => ref !== String(postId));
+    },
+
+    async removePostBookmarks(postId) {
+      for (const user of records.values()) await this.removeBookmark(user._id, postId);
+    },
+
+    async removeMissingBookmarks(id, postIds) {
+      const user = records.get(String(id));
+      if (user) user.bookmarks = user.bookmarks.filter((ref) => !postIds.includes(ref));
+    },
+
+    async markNotificationsRead(id, through) {
+      const user = records.get(String(id));
+      if (user && (!user.notificationsReadThrough || user.notificationsReadThrough < through)) {
+        user.notificationsReadThrough = through;
+      }
     },
 
     async removeSession(id, tokenHash) {

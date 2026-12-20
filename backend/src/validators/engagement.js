@@ -13,3 +13,12 @@ export const commentsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(30).default(20),
   cursor: z.string().min(1).max(160).optional(),
 });
+
+// User IDs are immutable, including for likes created before notifications.
+export const likesQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(30).default(20),
+  cursor: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i)
+    .optional(),
+});

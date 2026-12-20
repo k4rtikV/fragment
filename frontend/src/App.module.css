@@ -82,6 +82,11 @@
   min-width: 0;
   font-size: 0.9rem;
   color: var(--text);
+  text-decoration: none;
+}
+
+.identity:hover .identityName {
+  text-decoration: underline;
 }
 
 .identityName {
@@ -110,5 +115,23 @@
 
   .actions {
     gap: 7px;
+  }
+}
+
+@media (max-width: 360px) {
+  .wordmark {
+    font-size: 1.45rem;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .themeButton {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+  .avatar {
+    width: 34px;
+    height: 34px;
   }
 }

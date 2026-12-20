@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AuthCard,
@@ -12,9 +12,12 @@ import {
 import { createAccount, readAuthError } from '../features/auth/authApi.js';
 import { signupSchema } from '../features/auth/authSchemas.js';
 import { useAuth } from '../features/auth/useAuth.js';
+import { safeReturnTo } from '../features/auth/returnTo.js';
 
 export function SignupPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnTo = safeReturnTo(state?.returnTo);
   const auth = useAuth();
   const {
     register,
@@ -27,7 +30,7 @@ export function SignupPage() {
     defaultValues: { displayName: '', username: '', email: '', password: '' },
   });
 
-  if (auth.data) return <Navigate to="/" replace />;
+  if (auth.data) return <Navigate to={returnTo} replace />;
   if (auth.isPending) return <p role="status">Checking your session…</p>;
 
   function clearServerError() {
@@ -38,7 +41,7 @@ export function SignupPage() {
     try {
       await createAccount(values);
       toast.success('Account created. Sign in to continue.');
-      navigate('/login', { replace: true, state: { email: values.email } });
+      navigate('/login', { replace: true, state: { email: values.email, returnTo } });
     } catch (error) {
       const details = readAuthError(error);
       for (const [field, message] of Object.entries(details.fields)) {
@@ -55,9 +58,13 @@ export function SignupPage() {
       title="Create your account"
       description="Join Fragment to share pieces of your everyday life."
       formError={errors.root?.server?.message}
+      returnTo={returnTo}
       footer={
         <>
-          Already have an account? <Link to="/login">Sign in</Link>
+          Already have an account?{' '}
+          <Link to="/login" state={{ returnTo }}>
+            Sign in
+          </Link>
         </>
       }
     >

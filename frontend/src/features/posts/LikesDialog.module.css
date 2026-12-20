@@ -1,0 +1,75 @@
+.dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(8 15 24 / 72%);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.025em;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-top: 1px solid var(--border);
+}
+
+.person {
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.person:hover strong {
+  text-decoration: underline;
+}
+
+.identity {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.identity > span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.status {
+  color: var(--muted);
+  margin: 0;
+  font-size: 0.9rem;
+}

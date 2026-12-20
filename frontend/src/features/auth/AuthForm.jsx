@@ -50,7 +50,7 @@ export function PasswordField({ register, error, autocomplete, hint, onChange })
   );
 }
 
-export function AuthCard({ title, description, formError, children, footer }) {
+export function AuthCard({ title, description, formError, children, footer, returnTo = '/' }) {
   return (
     <section className={styles.card} aria-labelledby="auth-title">
       <h1 id="auth-title">{title}</h1>
@@ -62,7 +62,7 @@ export function AuthCard({ title, description, formError, children, footer }) {
       )}
       {children}
       <p className={styles.footer}>{footer}</p>
-      <Link className={styles.guestLink} to="/">
+      <Link className={styles.guestLink} to={returnTo}>
         Continue as a guest
       </Link>
     </section>

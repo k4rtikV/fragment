@@ -13,17 +13,14 @@ import {
 import { authKey, readAuthError, signIn } from '../features/auth/authApi.js';
 import { loginSchema } from '../features/auth/authSchemas.js';
 import { useAuth } from '../features/auth/useAuth.js';
+import { safeReturnTo } from '../features/auth/returnTo.js';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const queryClient = useQueryClient();
   const auth = useAuth();
-  const returnTo =
-    typeof state?.returnTo === 'string' &&
-    /^\/posts\/[a-f0-9]{24}(?:#comments)?$/i.test(state.returnTo)
-      ? state.returnTo
-      : '/';
+  const returnTo = safeReturnTo(state?.returnTo);
   const {
     register,
     handleSubmit,
@@ -65,9 +62,13 @@ export function LoginPage() {
       title="Welcome back"
       description="Sign in to share and join the conversation."
       formError={errors.root?.server?.message}
+      returnTo={returnTo}
       footer={
         <>
-          New here? <Link to="/signup">Create an account</Link>
+          New here?{' '}
+          <Link to="/signup" state={{ returnTo }}>
+            Create an account
+          </Link>
         </>
       }
     >

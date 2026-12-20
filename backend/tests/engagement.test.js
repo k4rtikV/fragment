@@ -162,3 +162,47 @@ test('embedded engagement caps and independent posting/engagement rate limits', 
     .get(path + '/comments')
     .expect(404);
 });
+
+test('public paginated liker identities include legacy likes and exclude private notification fields', async () => {
+  const { app, owner, other, path, id, posts } = await setup();
+  const url = path + '/likes';
+  const empty = await request(app).get(url).expect(200);
+  assert.deepEqual(empty.body, { likes: [], nextCursor: null });
+  await write(app, 'put', path + '/like', owner).expect(200);
+  await write(app, 'put', path + '/like', other).expect(200);
+  await write(app, 'put', path + '/like', other).expect(200);
+  const legacy = { userId: new Types.ObjectId(), username: 'legacy' };
+  posts.records.get(id).likes.push(legacy);
+  const result = [];
+  let cursor;
+  do {
+    const page = await request(app)
+      .get(url)
+      .query({ limit: 1, ...(cursor && { cursor }) })
+      .expect(200);
+    assert.equal(page.headers['cache-control'], 'no-store');
+    assert.ok(page.body.likes.length <= 1);
+    for (const like of page.body.likes) {
+      assert.deepEqual(Object.keys(like).sort(), ['displayName', 'id', 'username']);
+      result.push(like);
+    }
+    cursor = page.body.nextCursor;
+  } while (cursor);
+  assert.deepEqual(
+    result.map((like) => like.id),
+    result
+      .map((like) => like.id)
+      .sort()
+      .reverse(),
+  );
+  assert.deepEqual(result.map((like) => like.username).sort(), ['legacy', 'other', 'owner']);
+  assert.equal(result.find((like) => like.username === 'legacy').displayName, 'legacy');
+  await write(app, 'delete', path + '/like', other).expect(200);
+  const after = await request(app).get(url).expect(200);
+  assert.deepEqual(after.body.likes.map((like) => like.username).sort(), ['legacy', 'owner']);
+  for (const query of [{ limit: 31 }, { limit: 0 }, { cursor: 'invalid' }, { username: 'owner' }])
+    await request(app).get(url).query(query).expect(400);
+  await request(app).get('/api/posts/invalid/likes').expect(400);
+  await write(app, 'delete', path, owner).expect(204);
+  await request(app).get(url).expect(404);
+});

@@ -40,6 +40,45 @@ test(
       assert.equal(feed.body.posts[0].likedByMe, true);
       assert.equal(feed.body.posts[0].likesCount, 2);
       assert.equal((await request(app).get(path)).body.post.likedByMe, false);
+      // Public liker pagination is compatible with legacy rows that predate notifications.
+      const legacy = { userId: new Types.ObjectId(), username: 'legacy' };
+      await Post.collection.updateOne(
+        { _id: new Types.ObjectId(id) },
+        { $push: { likes: legacy } },
+      );
+      let likesCursor;
+      const publicLikes = [];
+      do {
+        const page = await request(app)
+          .get(path + '/likes')
+          .query({ limit: 1, ...(likesCursor && { cursor: likesCursor }) })
+          .expect(200);
+        publicLikes.push(...page.body.likes);
+        likesCursor = page.body.nextCursor;
+      } while (likesCursor);
+      assert.deepEqual(publicLikes.map((like) => like.username).sort(), [
+        'legacy',
+        'other',
+        'owner',
+      ]);
+      assert.deepEqual(
+        publicLikes.map((like) => like.id),
+        publicLikes
+          .map((like) => like.id)
+          .sort()
+          .reverse(),
+      );
+      assert.equal(publicLikes.find((like) => like.username === 'legacy').displayName, 'legacy');
+      assert.ok(
+        publicLikes.every(
+          (like) => Object.keys(like).sort().join(',') === 'displayName,id,username',
+        ),
+      );
+      await Post.collection.updateOne(
+        { _id: new Types.ObjectId(id) },
+        { $pull: { likes: { userId: legacy.userId } } },
+      );
+
       await Promise.all(
         Array.from({ length: 5 }, () => write('delete', path + '/like', other).expect(200)),
       );

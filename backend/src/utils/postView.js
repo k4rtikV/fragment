@@ -1,4 +1,4 @@
-export function postView(post, viewerId) {
+export function postView(post, viewerId, bookmarks = []) {
   return {
     id: String(post._id),
     author: {
@@ -19,6 +19,7 @@ export function postView(post, viewerId) {
     version: post.contentVersion ?? 0,
     likesCount: post.likesCount ?? post.likes?.length ?? 0,
     commentsCount: post.commentsCount ?? post.comments?.length ?? 0,
+    bookmarkedByMe: Boolean(viewerId && bookmarks.some((id) => String(id) === String(post._id))),
     likedByMe: Boolean(
       viewerId &&
       (post.likedByMe ?? post.likes?.some((like) => String(like.userId) === String(viewerId))),

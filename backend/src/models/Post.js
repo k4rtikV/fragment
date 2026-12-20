@@ -27,6 +27,10 @@ const likeSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     username: { type: String, required: true },
+    displayName: { type: String, maxlength: 60 },
+    notificationId: { type: Schema.Types.ObjectId },
+    createdAt: { type: Date },
+    notificationRead: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -37,6 +41,8 @@ const commentSchema = new Schema({
   displayName: { type: String, required: true },
   text: { type: String, required: true, trim: true, maxlength: maxCommentLength },
   createdAt: { type: Date, default: Date.now, required: true },
+  notificationEnabled: { type: Boolean, default: false },
+  notificationRead: { type: Boolean, default: false },
 });
 
 const postSchema = new Schema(
@@ -57,6 +63,7 @@ const postSchema = new Schema(
 );
 
 postSchema.index({ createdAt: -1, _id: -1 });
+postSchema.index({ 'author.userId': 1, createdAt: -1, _id: -1 });
 postSchema.pre('validate', function () {
   if (!this.text?.trim() && !this.image) {
     this.invalidate('text', 'A post must contain text or an image.');

@@ -3,7 +3,7 @@ import { ApiError } from '../utils/apiError.js';
 import { commentView } from '../utils/commentView.js';
 import { maxLikesPerPost, maxCommentsPerPost } from '../utils/engagementLimits.js';
 import { decodeCursor, encodeCursor, requirePostId } from '../utils/postCursor.js';
-import { commentsQuerySchema } from '../validators/engagement.js';
+import { commentsQuerySchema, likesQuerySchema } from '../validators/engagement.js';
 
 function notFound() {
   return new ApiError(404, 'POST_NOT_FOUND', 'Post not found.');
@@ -38,6 +38,31 @@ export function createEngagementController({ posts }) {
       return setLike(request, response, false);
     },
 
+    async listLikes(request, response) {
+      const id = requirePostId(request.params.id);
+      const parsed = likesQuerySchema.safeParse(request.query);
+      if (!parsed.success)
+        throw new ApiError(400, 'INVALID_LIKES_QUERY', 'Invalid like pagination parameters.');
+      const { cursor, limit } = parsed.data;
+      const rows = await posts.listLikes({
+        id,
+        cursor: cursor ? new Types.ObjectId(cursor) : null,
+        limit: limit + 1,
+      });
+      if (!rows) throw notFound();
+      const page = rows.slice(0, limit);
+      const nextCursor = rows.length > limit ? String(page.at(-1).userId) : null;
+      response.set('Cache-Control', 'no-store');
+      response.json({
+        likes: page.map((like) => ({
+          id: String(like.userId),
+          username: like.username,
+          displayName: like.displayName || like.username,
+        })),
+        nextCursor,
+      });
+    },
+
     async listComments(request, response) {
       const id = requirePostId(request.params.id);
       const parsed = commentsQuerySchema.safeParse(request.query);
@@ -62,6 +87,7 @@ export function createEngagementController({ posts }) {
         displayName: user.displayName,
         text: request.validatedBody.text,
         createdAt: new Date(),
+        notificationEnabled: true,
       };
       const result = await posts.addComment({ id, comment });
       if (!result) throw notFound();

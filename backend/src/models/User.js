@@ -24,6 +24,8 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, trim: true, lowercase: true, unique: true },
     passwordHash: { type: String, required: true, select: false },
     sessions: { type: [sessionSchema], default: [], select: false },
+    bookmarks: { type: [mongoose.Schema.Types.ObjectId], ref: 'Post', default: [], select: false },
+    notificationsReadThrough: { type: Date, select: false },
   },
   {
     timestamps: true,
@@ -33,10 +35,14 @@ const userSchema = new mongoose.Schema(
       transform(_document, result) {
         delete result.passwordHash;
         delete result.sessions;
+        delete result.bookmarks;
+        delete result.notificationsReadThrough;
         return result;
       },
     },
   },
 );
+
+userSchema.index({ bookmarks: 1 });
 
 export const User = mongoose.model('User', userSchema);

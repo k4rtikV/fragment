@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { feedSortModes } from '../utils/feedSort.js';
 
 const text = z.string().trim().max(1000, 'Posts may contain at most 1,000 characters.');
 
@@ -12,7 +13,11 @@ export const editPostSchema = z.strictObject({
     .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)),
 });
 
-export const feedQuerySchema = z.strictObject({
+export const pageQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(20).default(10),
   cursor: z.string().min(1).max(160).optional(),
+});
+
+export const feedQuerySchema = pageQuerySchema.extend({
+  sort: z.enum(feedSortModes).default('latest'),
 });

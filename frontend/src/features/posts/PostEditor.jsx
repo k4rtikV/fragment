@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
+import { profileKeys } from '../profiles/profilesApi.js';
 import { createPost, postError, postKeys, refreshPostQueries, updatePost } from './postsApi.js';
 import { maxPostLength, validateImageFile } from './postUtils.js';
 import styles from './Posts.module.css';
@@ -67,7 +68,10 @@ export function PostEditor({ user, post, onCancel }) {
     try {
       const saved = await mutation.mutateAsync({ text: text.trim(), image: file, imageAction });
       queryClient.setQueryData(postKeys.detailFor(saved.id, user.id), saved);
-      await refreshPostQueries(queryClient, saved.id);
+      await Promise.all([
+        refreshPostQueries(queryClient, saved.id),
+        queryClient.invalidateQueries({ queryKey: profileKeys.detail(user.username) }),
+      ]);
       toast.success(editing ? 'Post updated.' : 'Post published.');
       if (editing) {
         onCancel?.();
@@ -91,7 +95,7 @@ export function PostEditor({ user, post, onCancel }) {
     >
       <fieldset className={styles.editorFields} disabled={saving}>
         <div className={styles.composerHeading}>
-          <Avatar name={user.displayName} />
+          {!editing && <Avatar name={user.displayName} username={user.username} />}
           <label htmlFor={editing ? `edit-${post.id}` : 'post-text'}>
             {editing ? 'Edit post' : 'Create post'}
           </label>

@@ -4,8 +4,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, Link2, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
+import { ProfileLink } from './ProfileLink.jsx';
+import { profileKeys } from '../profiles/profilesApi.js';
 import { PostEditor } from './PostEditor.jsx';
+import { BookmarkButton } from './BookmarkButton.jsx';
 import { LikeButton } from './LikeButton.jsx';
+import { LikeCount } from './LikeCount.jsx';
+import { PostImage } from './PostImage.jsx';
+import { notificationKeys } from '../notifications/notificationsApi.js';
 import { commentKeys } from '../comments/commentsApi.js';
 import { deletePost, postError, postKeys } from './postsApi.js';
 import { timeLabel } from './postUtils.js';
@@ -33,8 +39,13 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
       );
       onDeleted?.();
       queryClient.removeQueries({ queryKey: postKeys.detail(post.id) });
+      queryClient.removeQueries({ queryKey: postKeys.likes(post.id) });
       queryClient.removeQueries({ queryKey: commentKeys.list(post.id) });
-      await queryClient.invalidateQueries({ queryKey: postKeys.feed });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: postKeys.feed }),
+        queryClient.invalidateQueries({ queryKey: profileKeys.detail(post.author.username) }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.inbox(user.id) }),
+      ]);
       toast.success('Post deleted.');
     },
     onError: (error) => toast.error(postError(error)),
@@ -57,11 +68,13 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
   return (
     <article className={styles.postCard} aria-label={`Post by ${post.author.displayName}`}>
       <header className={styles.postHeader}>
-        <Avatar name={post.author.displayName} />
+        <Avatar name={post.author.displayName} username={post.author.username} />
         <div className={styles.author}>
-          <strong>{post.author.displayName}</strong>
+          <strong>
+            <ProfileLink username={post.author.username}>{post.author.displayName}</ProfileLink>
+          </strong>
           <div className={styles.meta}>
-            <span>@{post.author.username}</span>
+            <ProfileLink username={post.author.username}>@{post.author.username}</ProfileLink>
             <span aria-hidden="true">·</span>
             {detail ? (
               <time dateTime={post.createdAt}>{timeLabel(post.createdAt)}</time>
@@ -110,16 +123,12 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
         <>
           {post.text && <p className={styles.postText}>{post.text}</p>}
           {post.image && (
-            <div className={styles.postImageWrap}>
-              <img
-                className={styles.postImage}
-                src={post.image.url}
-                alt={`Image shared by ${post.author.displayName}`}
-                width={post.image.width}
-                height={post.image.height}
-                loading={detail ? 'eager' : 'lazy'}
-              />
-            </div>
+            <PostImage
+              key={post.image.url}
+              image={post.image}
+              authorName={post.author.displayName}
+              detail={detail}
+            />
           )}
 
           {confirmDelete && ownsPost && (
@@ -145,7 +154,10 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
           )}
 
           <footer className={styles.postFooter}>
-            <LikeButton post={post} user={user} />
+            <div className={styles.likeGroup}>
+              <LikeButton post={post} user={user} />
+              <LikeCount post={post} />
+            </div>
             {detail ? (
               <a
                 href="#comments"
@@ -163,6 +175,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
                 <MessageCircle size={19} /> {post.commentsCount}
               </Link>
             )}
+            <BookmarkButton post={post} user={user} />
             <button
               type="button"
               className={styles.shareButton}

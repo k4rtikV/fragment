@@ -6,6 +6,8 @@ import multer from 'multer';
 import { verifyOrigin } from './middleware/origin.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createPostRouter } from './routes/postRoutes.js';
+import { createNotificationRouter } from './routes/notificationRoutes.js';
+import { createProfileRouter } from './routes/profileRoutes.js';
 import { postRepository } from './services/postRepository.js';
 import { createImageService } from './services/imageService.js';
 import { userRepository } from './services/userRepository.js';
@@ -34,6 +36,8 @@ export function createApp({
 
   app.use('/api/auth', createAuthRouter({ config, users }));
   app.use('/api/posts', createPostRouter({ config, users, posts, media }));
+  app.use('/api/users', createProfileRouter({ config, users, posts }));
+  app.use('/api/notifications', createNotificationRouter({ config, users, posts }));
 
   app.use((_request, response) => {
     response.status(404).json(errorBody('NOT_FOUND', 'Route not found.'));
