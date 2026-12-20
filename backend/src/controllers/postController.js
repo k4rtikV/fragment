@@ -33,20 +33,22 @@ export function createPostController({ posts, media }) {
         throw new ApiError(400, 'INVALID_FEED_QUERY', 'Invalid feed parameters.');
       const { limit, cursor } = parsed.data;
 
-      const rows = await posts.list({ limit: limit + 1, cursor: decodeCursor(cursor) });
+      const viewerId = request.auth?.user._id;
+      const rows = await posts.list({ limit: limit + 1, cursor: decodeCursor(cursor), viewerId });
       const page = rows.slice(0, limit);
       const nextCursor = rows.length > limit ? encodeCursor(page.at(-1)) : null;
 
       response.set('Cache-Control', 'no-store');
-      response.json({ posts: page.map(postView), nextCursor });
+      response.json({ posts: page.map((post) => postView(post, viewerId)), nextCursor });
     },
 
     async get(request, response) {
-      const post = await posts.findView(requirePostId(request.params.id));
+      const viewerId = request.auth?.user._id;
+      const post = await posts.findView(requirePostId(request.params.id), viewerId);
       if (!post) throw notFound();
 
       response.set('Cache-Control', 'no-store');
-      response.json({ post: postView(post) });
+      response.json({ post: postView(post, viewerId) });
     },
 
     async create(request, response) {
@@ -69,7 +71,7 @@ export function createPostController({ posts, media }) {
         throw error;
       }
 
-      response.status(201).json({ post: postView(post) });
+      response.status(201).json({ post: postView(post, user._id) });
     },
 
     async edit(request, response) {
@@ -114,10 +116,10 @@ export function createPostController({ posts, media }) {
       }
 
       if (imageAction !== 'keep') await cleanImage(media, previous.image);
-      const post = await posts.findView(id);
+      const post = await posts.findView(id, userId);
       if (!post) throw notFound();
 
-      response.json({ post: postView(post) });
+      response.json({ post: postView(post, userId) });
     },
 
     async remove(request, response) {

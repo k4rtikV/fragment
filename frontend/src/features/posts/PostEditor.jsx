@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
-import { createPost, postError, postKeys, updatePost } from './postsApi.js';
+import { createPost, postError, postKeys, refreshPostQueries, updatePost } from './postsApi.js';
 import { maxPostLength, validateImageFile } from './postUtils.js';
 import styles from './Posts.module.css';
 
@@ -66,8 +66,8 @@ export function PostEditor({ user, post, onCancel }) {
 
     try {
       const saved = await mutation.mutateAsync({ text: text.trim(), image: file, imageAction });
-      queryClient.setQueryData(postKeys.detail(saved.id), saved);
-      await queryClient.invalidateQueries({ queryKey: postKeys.feed });
+      queryClient.setQueryData(postKeys.detailFor(saved.id, user.id), saved);
+      await refreshPostQueries(queryClient, saved.id);
       toast.success(editing ? 'Post updated.' : 'Post published.');
       if (editing) {
         onCancel?.();

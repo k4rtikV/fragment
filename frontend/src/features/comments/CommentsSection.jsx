@@ -1,0 +1,227 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { LoaderCircle, Send, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { authKey } from '../auth/authApi.js';
+import { Avatar } from '../posts/Avatar.jsx';
+import { postError } from '../posts/postsApi.js';
+import { timeLabel } from '../posts/postUtils.js';
+import {
+  commentKeys,
+  fetchComments,
+  createComment,
+  deleteComment,
+  refreshComments,
+} from './commentsApi.js';
+import postStyles from '../posts/Posts.module.css';
+import styles from './Comments.module.css';
+
+const maxCommentLength = 500;
+
+function CommentComposer({ postId }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState(null);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (text) => createComment({ id: postId, text }),
+    onSuccess: async () => {
+      setText('');
+      setError(null);
+      await refreshComments(queryClient, postId);
+    },
+    onError: async (error) => {
+      setError(postError(error));
+      if (error.response?.status === 401)
+        await queryClient.invalidateQueries({ queryKey: authKey });
+    },
+  });
+
+  function submit(event) {
+    event.preventDefault();
+    if (text.trim() && !mutation.isPending) mutation.mutate(text.trim());
+  }
+
+  return (
+    <form className={styles.composer} onSubmit={submit} aria-busy={mutation.isPending}>
+      <label htmlFor="comment-text">Write a comment</label>
+      <textarea
+        id="comment-text"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          setError(null);
+        }}
+        placeholder="Join the conversation…"
+        rows={3}
+        maxLength={maxCommentLength}
+        disabled={mutation.isPending}
+      />
+      {error && (
+        <p className={postStyles.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={styles.composerFooter}>
+        <span className={postStyles.characterCount}>
+          {text.length}/{maxCommentLength}
+        </span>
+        <button
+          className={postStyles.primaryButton}
+          type="submit"
+          disabled={!text.trim() || mutation.isPending}
+        >
+          {mutation.isPending ? (
+            <LoaderCircle className={postStyles.spinner} size={17} />
+          ) : (
+            <Send size={17} />
+          )}
+          {mutation.isPending ? 'Posting…' : 'Comment'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CommentItem({ comment, postId, user }) {
+  const [confirm, setConfirm] = useState(false);
+  const queryClient = useQueryClient();
+  const ownsComment = user?.id === comment.author.id;
+  const mutation = useMutation({
+    mutationFn: () => deleteComment({ id: postId, commentId: comment.id }),
+    onSuccess: async () => {
+      // Refetch the paginated list and the post count together; avoid stale loaded pages.
+      await refreshComments(queryClient, postId);
+      toast.success('Comment deleted.');
+    },
+    onError: async (error) => {
+      setConfirm(false);
+      toast.error(postError(error));
+      if (error.response?.status === 401)
+        await queryClient.invalidateQueries({ queryKey: authKey });
+      await refreshComments(queryClient, postId);
+    },
+  });
+
+  return (
+    <article className={styles.comment} aria-label={`Comment by ${comment.author.displayName}`}>
+      <Avatar name={comment.author.displayName} />
+      <div className={styles.commentContent}>
+        <header className={styles.commentHeader}>
+          <div className={postStyles.author}>
+            <strong>{comment.author.displayName}</strong>
+            <div className={postStyles.meta}>
+              <span>@{comment.author.username}</span>
+              <span aria-hidden="true">·</span>
+              <time dateTime={comment.createdAt}>{timeLabel(comment.createdAt)}</time>
+            </div>
+          </div>
+          {ownsComment && !confirm && (
+            <button
+              type="button"
+              className={styles.deleteIcon}
+              aria-label="Delete own comment"
+              title="Delete comment"
+              onClick={() => setConfirm(true)}
+            >
+              <Trash2 size={17} />
+            </button>
+          )}
+        </header>
+        <p className={styles.commentText}>{comment.text}</p>
+        {ownsComment && confirm && (
+          <div
+            className={postStyles.deletePrompt}
+            role="group"
+            aria-label="Confirm comment deletion"
+          >
+            <p>Delete this comment?</p>
+            <button
+              type="button"
+              className={postStyles.secondaryButton}
+              disabled={mutation.isPending}
+              onClick={() => setConfirm(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={postStyles.dangerButton}
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function CommentsSection({ post, user }) {
+  const result = useInfiniteQuery({
+    queryKey: commentKeys.list(post.id),
+    queryFn: (context) => fetchComments(post.id, context),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    retry: (count, error) =>
+      error.response?.status !== 404 && error.response?.status !== 400 && count < 1,
+  });
+  const comments = result.data?.pages.flatMap((page) => page.comments) ?? [];
+  return (
+    <section className={styles.section} id="comments" aria-labelledby="comments-title">
+      <h2 id="comments-title">
+        Comments <span>({post.commentsCount})</span>
+      </h2>
+      {user ? (
+        <CommentComposer key={user.id} postId={post.id} />
+      ) : (
+        <p className={styles.guestPrompt}>
+          <Link to="/login" state={{ returnTo: `/posts/${post.id}#comments` }}>
+            Sign in
+          </Link>{' '}
+          to join the conversation.
+        </p>
+      )}
+      {result.isPending ? (
+        <p className={styles.status} role="status">
+          <LoaderCircle className={postStyles.spinner} size={18} /> Loading comments…
+        </p>
+      ) : result.isError && !comments.length ? (
+        <div className={styles.status} role="alert">
+          {postError(result.error)}
+          <button
+            className={postStyles.secondaryButton}
+            type="button"
+            onClick={() => result.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : !comments.length ? (
+        <p className={styles.status}>No comments yet.</p>
+      ) : (
+        <div className={styles.list}>
+          {comments.map((comment) => (
+            <CommentItem key={comment.id} comment={comment} postId={post.id} user={user} />
+          ))}
+          {result.hasNextPage && (
+            <button
+              className={postStyles.loadMore}
+              type="button"
+              disabled={result.isFetchingNextPage}
+              onClick={() => result.fetchNextPage()}
+            >
+              {result.isFetchingNextPage
+                ? 'Loading…'
+                : result.isFetchNextPageError
+                  ? 'Retry loading comments'
+                  : 'Load more comments'}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

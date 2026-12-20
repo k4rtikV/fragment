@@ -19,6 +19,11 @@ export function LoginPage() {
   const { state } = useLocation();
   const queryClient = useQueryClient();
   const auth = useAuth();
+  const returnTo =
+    typeof state?.returnTo === 'string' &&
+    /^\/posts\/[a-f0-9]{24}(?:#comments)?$/i.test(state.returnTo)
+      ? state.returnTo
+      : '/';
   const {
     register,
     handleSubmit,
@@ -30,7 +35,7 @@ export function LoginPage() {
     defaultValues: { email: typeof state?.email === 'string' ? state.email : '', password: '' },
   });
 
-  if (auth.data) return <Navigate to="/" replace />;
+  if (auth.data) return <Navigate to={returnTo} replace />;
   if (auth.isPending) return <p role="status">Checking your session…</p>;
 
   function clearServerError() {
@@ -45,7 +50,7 @@ export function LoginPage() {
       await queryClient.cancelQueries({ queryKey: authKey });
       queryClient.setQueryData(authKey, user);
       toast.success(`Welcome, ${user.displayName}.`);
-      navigate('/', { replace: true });
+      navigate(returnTo, { replace: true });
     } catch (error) {
       const details = readAuthError(error);
       for (const [field, message] of Object.entries(details.fields)) {

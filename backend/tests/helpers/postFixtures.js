@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createApp } from '../../src/app.js';
+import { maxLikesPerPost, maxCommentsPerPost } from '../../src/utils/engagementLimits.js';
 import { issueSession } from '../../src/utils/session.js';
 import { baseConfig, createMemoryUsers } from './testApp.js';
 
@@ -37,6 +38,51 @@ export function createMemoryPosts() {
     },
     async findView(id) {
       return records.get(String(id)) ?? null;
+    },
+    async setLike({ id, user, liked }) {
+      const post = records.get(String(id));
+      if (!post) return null;
+      const index = post.likes.findIndex((like) => String(like.userId) === String(user._id));
+      if (liked && index === -1 && post.likes.length < maxLikesPerPost) {
+        post.likes.push({ userId: user._id, username: user.username });
+      } else if (!liked && index !== -1) {
+        post.likes.splice(index, 1);
+      }
+      return {
+        likesCount: post.likes.length,
+        likedByMe: post.likes.some((like) => String(like.userId) === String(user._id)),
+      };
+    },
+    async listComments({ id, cursor, limit }) {
+      const post = records.get(String(id));
+      if (!post) return null;
+      return [...post.comments]
+        .sort((a, b) => b.createdAt - a.createdAt || String(b._id).localeCompare(String(a._id)))
+        .filter(
+          (comment) =>
+            !cursor ||
+            comment.createdAt < cursor.createdAt ||
+            (+comment.createdAt === +cursor.createdAt && String(comment._id) < String(cursor.id)),
+        )
+        .slice(0, limit);
+    },
+    async addComment({ id, comment }) {
+      const post = records.get(String(id));
+      if (!post) return null;
+      if (post.comments.length >= maxCommentsPerPost) return { added: false };
+      post.comments.push(comment);
+      return { added: true };
+    },
+    async deleteComment({ id, commentId, userId }) {
+      const post = records.get(String(id));
+      if (!post) return false;
+      const index = post.comments.findIndex(
+        (comment) =>
+          String(comment._id) === String(commentId) && String(comment.userId) === String(userId),
+      );
+      if (index === -1) return false;
+      post.comments.splice(index, 1);
+      return true;
     },
     async findOwned(id, userId) {
       const post = records.get(String(id));

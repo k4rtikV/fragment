@@ -2,7 +2,9 @@ import { api } from '../../lib/api.js';
 
 export const postKeys = {
   feed: ['posts', 'feed'],
+  feedFor: (viewerId) => ['posts', 'feed', viewerId ?? 'guest'],
   detail: (id) => ['posts', 'detail', id],
+  detailFor: (id, viewerId) => ['posts', 'detail', id, viewerId ?? 'guest'],
 };
 
 export async function fetchFeed({ pageParam, signal }) {
@@ -46,4 +48,18 @@ export function postError(error) {
   return (
     error.response?.data?.error?.message ?? 'Unable to complete your request. Please try again.'
   );
+}
+
+export async function setPostLike({ id, liked }) {
+  const url = `/posts/${id}/like`;
+  const response = liked ? await api.put(url) : await api.delete(url);
+  return response.data;
+}
+
+// Stale inactive identity caches too, but never merge one viewer's liked state into another.
+export async function refreshPostQueries(queryClient, id) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: postKeys.feed }),
+    queryClient.invalidateQueries({ queryKey: postKeys.detail(id) }),
+  ]);
 }

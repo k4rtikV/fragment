@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { maxCommentLength } from '../utils/engagementLimits.js';
 
 const { Schema } = mongoose;
 
@@ -34,7 +35,7 @@ const commentSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   username: { type: String, required: true },
   displayName: { type: String, required: true },
-  text: { type: String, required: true, trim: true, maxlength: 500 },
+  text: { type: String, required: true, trim: true, maxlength: maxCommentLength },
   createdAt: { type: Date, default: Date.now, required: true },
 });
 

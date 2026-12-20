@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, Heart, Link2, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import { Ellipsis, Link2, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
 import { PostEditor } from './PostEditor.jsx';
+import { LikeButton } from './LikeButton.jsx';
+import { commentKeys } from '../comments/commentsApi.js';
 import { deletePost, postError, postKeys } from './postsApi.js';
 import { timeLabel } from './postUtils.js';
 import styles from './Posts.module.css';
@@ -31,6 +33,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
       );
       onDeleted?.();
       queryClient.removeQueries({ queryKey: postKeys.detail(post.id) });
+      queryClient.removeQueries({ queryKey: commentKeys.list(post.id) });
       await queryClient.invalidateQueries({ queryKey: postKeys.feed });
       toast.success('Post deleted.');
     },
@@ -142,16 +145,24 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
           )}
 
           <footer className={styles.postFooter}>
-            <span className={styles.stat} aria-label={`${post.likesCount} likes`}>
-              <Heart size={19} /> {post.likesCount}
-            </span>
-            <Link
-              to={`/posts/${post.id}`}
-              className={styles.stat}
-              aria-label={`${post.commentsCount} comments, open post`}
-            >
-              <MessageCircle size={19} /> {post.commentsCount}
-            </Link>
+            <LikeButton post={post} user={user} />
+            {detail ? (
+              <a
+                href="#comments"
+                className={styles.stat}
+                aria-label={`${post.commentsCount} comments`}
+              >
+                <MessageCircle size={19} /> {post.commentsCount}
+              </a>
+            ) : (
+              <Link
+                to={`/posts/${post.id}#comments`}
+                className={styles.stat}
+                aria-label={`${post.commentsCount} comments, open post`}
+              >
+                <MessageCircle size={19} /> {post.commentsCount}
+              </Link>
+            )}
             <button
               type="button"
               className={styles.shareButton}

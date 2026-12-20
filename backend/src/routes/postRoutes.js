@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { createEngagementController } from '../controllers/engagementController.js';
+import { commentSchema } from '../validators/engagement.js';
 import { createPostController } from '../controllers/postController.js';
 import { createAuthentication } from '../middleware/authenticate.js';
 import { parsePostUpload, validateImage } from '../middleware/postUpload.js';
@@ -11,6 +13,7 @@ export function createPostRouter({ config, users, posts, media }) {
   const router = Router();
   const auth = createAuthentication({ config, users });
   const controller = createPostController({ posts, media });
+  const engagement = createEngagementController({ posts });
 
   const rateOptions = {
     standardHeaders: 'draft-8',
@@ -29,8 +32,38 @@ export function createPostRouter({ config, users, posts, media }) {
     keyGenerator: (request) => String(request.auth.user._id),
   });
 
-  router.get('/', readLimit, controller.list);
-  router.get('/:id', readLimit, controller.get);
+  const engagementLimit = rateLimit({
+    ...rateOptions,
+    windowMs: 60_000,
+    limit: 60,
+    keyGenerator: (request) => String(request.auth.user._id),
+  });
+  const commentWriteLimit = rateLimit({
+    ...rateOptions,
+    windowMs: 60_000,
+    limit: 20,
+    keyGenerator: (request) => String(request.auth.user._id),
+  });
+
+  router.get('/', readLimit, auth.optional, controller.list);
+  router.get('/:id', readLimit, auth.optional, controller.get);
+  router.get('/:id/comments', readLimit, engagement.listComments);
+  router.put('/:id/like', auth.required, engagementLimit, engagement.like);
+  router.delete('/:id/like', auth.required, engagementLimit, engagement.unlike);
+  router.post(
+    '/:id/comments',
+    auth.required,
+    engagementLimit,
+    commentWriteLimit,
+    validateBody(commentSchema),
+    engagement.createComment,
+  );
+  router.delete(
+    '/:id/comments/:commentId',
+    auth.required,
+    engagementLimit,
+    engagement.deleteComment,
+  );
 
   router.post(
     '/',

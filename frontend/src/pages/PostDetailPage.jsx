@@ -1,7 +1,9 @@
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useAuth } from '../features/auth/useAuth.js';
+import { CommentsSection } from '../features/comments/CommentsSection.jsx';
 import { PostCard } from '../features/posts/PostCard.jsx';
 import { fetchPost, postError, postKeys } from '../features/posts/postsApi.js';
 import styles from '../features/posts/Posts.module.css';
@@ -9,13 +11,24 @@ import styles from '../features/posts/Posts.module.css';
 export function PostDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const auth = useAuth();
   const result = useQuery({
-    queryKey: postKeys.detail(id),
+    queryKey: postKeys.detailFor(id, auth.data?.id),
+    enabled: !auth.isPending,
     queryFn: ({ signal }) => fetchPost(id, signal),
     retry: (count, error) =>
       error.response?.status !== 404 && error.response?.status !== 400 && count < 1,
   });
+
+  useEffect(() => {
+    if (!result.isSuccess) return;
+    if (hash === '#comments') {
+      document.getElementById('comments')?.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [id, hash, result.isSuccess]);
 
   return (
     <div className={styles.feed}>
@@ -31,12 +44,20 @@ export function PostDetailPage() {
           {postError(result.error)}
         </div>
       ) : (
-        <PostCard
-          post={result.data}
-          user={auth.data}
-          detail
-          onDeleted={() => navigate('/', { replace: true })}
-        />
+        <>
+          <PostCard
+            key={id}
+            post={result.data}
+            user={auth.data}
+            detail
+            onDeleted={() => navigate('/', { replace: true })}
+          />
+          <CommentsSection
+            key={id + ':' + (auth.data?.id ?? 'guest')}
+            post={result.data}
+            user={auth.data}
+          />
+        </>
       )}
     </div>
   );

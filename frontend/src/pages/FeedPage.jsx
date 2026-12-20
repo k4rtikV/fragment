@@ -10,7 +10,8 @@ import styles from '../features/posts/Posts.module.css';
 export function FeedPage() {
   const auth = useAuth();
   const feed = useInfiniteQuery({
-    queryKey: postKeys.feed,
+    queryKey: postKeys.feedFor(auth.data?.id),
+    enabled: !auth.isPending,
     queryFn: fetchFeed,
     initialPageParam: null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
