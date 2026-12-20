@@ -43,13 +43,8 @@ export function createImageService(credentials, provider = cloudinary) {
             public_id: publicId,
             overwrite: false,
             unique_filename: false,
-            // The upload middleware already checks input signatures. Combining
-            // allowed_formats with format preserves listed inputs instead of converting them.
+            // The server has already decoded, resized and stripped metadata.
             format: 'webp',
-            transformation: [
-              { width: 1600, height: 1600, crop: 'limit' },
-              { quality: 'auto:good' },
-            ],
           },
           (error, response) => (error ? reject(error) : resolve(response)),
         );
@@ -64,10 +59,18 @@ export function createImageService(credentials, provider = cloudinary) {
         result.format !== 'webp' ||
         url.protocol !== 'https:' ||
         url.hostname !== 'res.cloudinary.com' ||
+        url.username ||
+        url.password ||
+        url.port ||
+        url.search ||
+        url.hash ||
+        !url.pathname.endsWith('/' + publicId + '.webp') ||
         !Number.isInteger(result.width) ||
         !Number.isInteger(result.height) ||
         result.width < 1 ||
-        result.height < 1
+        result.height < 1 ||
+        result.width > 1600 ||
+        result.height > 1600
       ) {
         throw new Error('Unexpected media response.');
       }

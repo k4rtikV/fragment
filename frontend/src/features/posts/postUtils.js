@@ -1,5 +1,10 @@
-export const maxPostLength = 1000;
-export const maxImageBytes = 3 * 1024 * 1024;
+import {
+  maxImageBytes,
+  maxImageDimension,
+  maxImagePixels,
+  maxPostLength,
+} from '../../../../shared/inputPolicy.js';
+export { maxImageBytes, maxPostLength };
 
 export function avatarInitial(name) {
   const initial = Array.from(name?.trim() ?? '')[0]?.toLowerCase() || '?';
@@ -15,6 +20,29 @@ export function validateImageFile(file) {
     return 'Choose a JPEG, PNG, or WebP image.';
   }
   return null;
+}
+
+// Decode before changing the user's draft; MIME and file size alone cannot
+// guarantee the attachment is readable. The server still performs its own decode.
+export async function inspectImageFile(file) {
+  const issue = validateImageFile(file);
+  if (issue) return { error: issue };
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    if (
+      bitmap.width > maxImageDimension ||
+      bitmap.height > maxImageDimension ||
+      bitmap.width * bitmap.height > maxImagePixels
+    ) {
+      return { error: 'Choose an image no larger than 24 megapixels or 12,000 pixels per side.' };
+    }
+    return { width: bitmap.width, height: bitmap.height };
+  } catch {
+    return { error: 'This image could not be read. Choose a valid JPEG, PNG, or WebP.' };
+  } finally {
+    bitmap?.close();
+  }
 }
 
 export function timeLabel(date) {

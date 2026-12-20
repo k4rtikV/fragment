@@ -1,12 +1,14 @@
 import { z } from 'zod';
-import { maxCommentLength } from '../utils/engagementLimits.js';
+import { maxCommentLength, textIssue } from '../../../shared/inputPolicy.js';
 
 export const commentSchema = z.strictObject({
   text: z
     .string()
-    .trim()
-    .min(1, 'Write a comment.')
-    .max(maxCommentLength, 'Comments may contain at most 500 characters.'),
+    .superRefine((value, context) => {
+      const message = textIssue(value, maxCommentLength);
+      if (message) context.addIssue({ code: 'custom', message });
+    })
+    .transform((value) => value.trim()),
 });
 
 export const commentsQuerySchema = z.strictObject({

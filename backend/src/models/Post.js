@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { maxCommentLength } from '../utils/engagementLimits.js';
+import { maxPostLength, maxCommentLength } from '../../../shared/inputPolicy.js';
 
 const { Schema } = mongoose;
 
@@ -48,7 +48,7 @@ const commentSchema = new Schema({
 const postSchema = new Schema(
   {
     author: { type: authorSchema, required: true, immutable: true },
-    text: { type: String, trim: true, maxlength: 1000, default: '' },
+    text: { type: String, trim: true, maxlength: maxPostLength, default: '' },
     image: { type: imageSchema, default: null },
     likes: { type: [likeSchema], default: [] },
     comments: { type: [commentSchema], default: [] },

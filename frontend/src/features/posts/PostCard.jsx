@@ -153,7 +153,11 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
         <EditPostEditor user={user} post={post} onCancel={closeEditor} />
       ) : (
         <>
-          {post.text && <p className={styles.postText}>{post.text}</p>}
+          {post.text && (
+            <p className={styles.postText} dir="auto">
+              {post.text}
+            </p>
+          )}
           {post.image && (
             <PostImage
               key={post.image.url}

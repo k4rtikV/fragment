@@ -2,17 +2,22 @@ import multer from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
 import { ApiError } from '../utils/apiError.js';
 
-export const maxImageBytes = 3 * 1024 * 1024;
+import { maxImageBytes } from '../../../shared/inputPolicy.js';
+import { prepareImage } from '../services/prepareImage.js';
+export { maxImageBytes };
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: maxImageBytes, files: 1, fields: 3, parts: 5, fieldSize: 8192 },
+  limits: { fileSize: maxImageBytes + 1, files: 1, fields: 3, parts: 5, fieldSize: 8192 },
 });
 
 export function parsePostUpload(request, response, next) {
   if (request.is('multipart/form-data')) {
-    return upload.single('image')(request, response, next);
+    return upload.single('image')(request, response, (error) => {
+      if (!error || error instanceof multer.MulterError) return next(error);
+      return next(new ApiError(400, 'INVALID_UPLOAD', 'Invalid or incomplete image attachment.'));
+    });
   }
 
   if (!request.is('application/json')) {
@@ -27,6 +32,8 @@ export function parsePostUpload(request, response, next) {
 export async function validateImage(request, _response, next) {
   const file = request.file;
   if (!file) return next();
+  if (file.size > maxImageBytes)
+    return next(new ApiError(413, 'IMAGE_TOO_LARGE', 'Images may be at most 3 MB.'));
 
   let type;
   try {
@@ -45,6 +52,10 @@ export async function validateImage(request, _response, next) {
     );
   }
 
-  request.validatedImage = { buffer: file.buffer, mime: type.mime };
-  next();
+  try {
+    request.validatedImage = await prepareImage(file.buffer, type.mime);
+    next();
+  } catch (error) {
+    next(error);
+  }
 }

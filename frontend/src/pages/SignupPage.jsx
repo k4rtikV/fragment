@@ -11,6 +11,7 @@ import {
 } from '../features/auth/AuthForm.jsx';
 import { createAccount, readAuthError } from '../features/auth/authApi.js';
 import { signupSchema } from '../features/auth/authSchemas.js';
+import { minSignupPasswordLength } from '../../../shared/inputPolicy.js';
 import { useAuth } from '../features/auth/useAuth.js';
 import { safeReturnTo } from '../features/auth/returnTo.js';
 
@@ -77,7 +78,7 @@ export function SignupPage() {
               maxLength={60}
               aria-invalid={Boolean(errors.displayName)}
               aria-describedby={errors.displayName ? 'displayName-description' : undefined}
-              {...register('displayName')}
+              {...register('displayName', { onChange: clearServerError })}
             />
           </Field>
           <Field
@@ -113,8 +114,9 @@ export function SignupPage() {
           <PasswordField
             register={register}
             autocomplete="new-password"
+            onChange={clearServerError}
             error={errors.password?.message}
-            hint="Use at least 8 characters."
+            hint={`Use at least ${minSignupPasswordLength} characters.`}
           />
           <SubmitButton submitting={isSubmitting}>Create account</SubmitButton>
         </fieldset>

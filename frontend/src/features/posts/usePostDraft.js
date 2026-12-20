@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { inspectImageFile } from './postUtils.js';
 import { emptyDraft, hasDraft, readDraft, writeDraft } from './draftStore.js';
 
 export function usePostDraft({ userId, editing, initialText }) {
@@ -35,13 +36,7 @@ export function usePostDraft({ userId, editing, initialText }) {
         // draft. A failed decode must not prevent restoration or removal.
         let imageSize = null;
         if (saved.file) {
-          try {
-            const bitmap = await createImageBitmap(saved.file);
-            imageSize = { file: saved.file, width: bitmap.width, height: bitmap.height };
-            bitmap.close();
-          } catch {
-            // The browser can still attempt to display the restored file.
-          }
+          imageSize = { file: saved.file, ...(await inspectImageFile(saved.file)) };
         }
         if (!active) return;
         clearTimeout(restoreTimeout);

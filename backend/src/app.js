@@ -11,6 +11,7 @@ import { createProfileRouter } from './routes/profileRoutes.js';
 import { postRepository } from './services/postRepository.js';
 import { createImageService } from './services/imageService.js';
 import { userRepository } from './services/userRepository.js';
+import { databaseUnavailable } from './utils/databaseErrors.js';
 import { ApiError, errorBody } from './utils/apiError.js';
 
 export function createApp({
@@ -43,7 +44,7 @@ export function createApp({
     response.status(404).json(errorBody('NOT_FOUND', 'Route not found.'));
   });
 
-  app.use((error, _request, response, next) => {
+  app.use((error, request, response, next) => {
     if (response.headersSent) {
       return next(error);
     }
@@ -69,6 +70,15 @@ export function createApp({
       return response
         .status(413)
         .json(errorBody('PAYLOAD_TOO_LARGE', 'Request body is too large.'));
+    }
+
+    if (databaseUnavailable(error)) {
+      console.warn('Database temporarily unavailable:', error.name);
+      response.set('Cache-Control', 'no-store');
+      const message = ['GET', 'HEAD'].includes(request.method)
+        ? 'Database temporarily unavailable. Try again shortly.'
+        : 'Database temporarily unavailable. Refresh before retrying; the change may have been saved.';
+      return response.status(503).json(errorBody('DATABASE_UNAVAILABLE', message));
     }
 
     // Avoid logging complete request bodies or error objects containing credentials.

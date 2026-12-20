@@ -1,3 +1,4 @@
+import { databaseUnavailable } from '../utils/databaseErrors.js';
 import { ApiError } from '../utils/apiError.js';
 import { decodeCursor, encodeCursor, requirePostId } from '../utils/postCursor.js';
 import { postView } from '../utils/postView.js';
@@ -75,7 +76,9 @@ export function createPostController({ posts, media, users }) {
           image,
         });
       } catch (error) {
-        await cleanImage(media, image);
+        if (image && databaseUnavailable(error)) {
+          console.warn('Media reconciliation may be required for:', image.publicId);
+        } else await cleanImage(media, image);
         throw error;
       }
 
@@ -114,7 +117,9 @@ export function createPostController({ posts, media, users }) {
       try {
         updated = await posts.updateOwned({ id, userId, version, text, image });
       } catch (error) {
-        await cleanImage(media, replacement);
+        if (replacement && databaseUnavailable(error)) {
+          console.warn('Media reconciliation may be required for:', replacement.publicId);
+        } else await cleanImage(media, replacement);
         throw error;
       }
 

@@ -1,7 +1,14 @@
 import { z } from 'zod';
+import { maxPostLength, textIssue } from '../../../shared/inputPolicy.js';
 import { feedSortModes } from '../utils/feedSort.js';
 
-const text = z.string().trim().max(1000, 'Posts may contain at most 1,000 characters.');
+const text = z
+  .string()
+  .superRefine((value, context) => {
+    const message = textIssue(value, maxPostLength, { allowEmpty: true });
+    if (message) context.addIssue({ code: 'custom', message });
+  })
+  .transform((value) => value.trim());
 
 export const createPostSchema = z.strictObject({ text: text.default('') });
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { createAuthController } from '../controllers/authController.js';
@@ -6,13 +7,14 @@ import { validateBody } from '../middleware/validate.js';
 import { errorBody } from '../utils/apiError.js';
 import { loginSchema, signupSchema } from '../validators/auth.js';
 
-function authLimiter(windowMs, limit, skipSuccessfulRequests = false) {
+function authLimiter(windowMs, limit, skipSuccessfulRequests = false, keyGenerator) {
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     skipSuccessfulRequests,
+    ...(keyGenerator ? { keyGenerator } : {}),
     handler: (_request, response) =>
       response
         .status(429)
@@ -38,8 +40,12 @@ export function createAuthRouter({ config, users }) {
   );
   router.post(
     '/login',
+    authLimiter(15 * 60 * 1000, 60),
     authLimiter(15 * 60 * 1000, 15, true),
     validateBody(loginSchema),
+    authLimiter(15 * 60 * 1000, 10, true, (request) =>
+      createHash('sha256').update(request.validatedBody.email).digest('hex'),
+    ),
     controller.login,
   );
   router.get('/me', auth.required, controller.me);

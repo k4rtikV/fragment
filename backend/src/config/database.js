@@ -7,6 +7,9 @@ export async function connectDatabase(uri) {
     dbName: 'fragment',
     serverSelectionTimeoutMS: 10_000,
     maxPoolSize: 10,
+    connectTimeoutMS: 10_000,
+    socketTimeoutMS: 25_000,
+    waitQueueTimeoutMS: 5_000,
   });
 
   // Ensure the unique username and email indexes exist before accepting signups.

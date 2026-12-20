@@ -6,7 +6,9 @@ import { Avatar } from './Avatar.jsx';
 import { usePostDraft } from './usePostDraft.js';
 import { profileKeys } from '../profiles/profilesApi.js';
 import { createPost, postError, postKeys, refreshPostQueries, updatePost } from './postsApi.js';
-import { maxPostLength, validateImageFile } from './postUtils.js';
+import { textIssue } from '../../../../shared/inputPolicy.js';
+import { authKey } from '../auth/authApi.js';
+import { maxPostLength, inspectImageFile } from './postUtils.js';
 import styles from './Posts.module.css';
 
 export function EditPostEditor({ user, post, onCancel }) {
@@ -32,6 +34,16 @@ export function PostEditor({ user, post, onCancel, draftState }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [checkingImage, setCheckingImage] = useState(false);
+  const [selectedImageSize, setSelectedImageSize] = useState(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const mutation = useMutation({
     mutationFn: (values) =>
       editing ? updatePost({ ...values, id: post.id, version }) : createPost(values),
@@ -54,9 +66,17 @@ export function PostEditor({ user, post, onCancel, draftState }) {
   const existingImage = imageAction === 'keep' ? post?.image : null;
   const hasImage = Boolean(file || existingImage);
   const imageUrl = file ? preview : existingImage?.url;
-  const imageSize = file && restoredImageSize?.file === file ? restoredImageSize : null;
+  const imageSize =
+    file && selectedImageSize?.file === file
+      ? selectedImageSize
+      : file && restoredImageSize?.file === file
+        ? restoredImageSize
+        : null;
+  const textValidation = textIssue(text, maxPostLength, { allowEmpty: true });
+  const validationError = textValidation || imageSize?.error;
   const hasDraft = Boolean(text.length || hasImage);
-  const canSubmit = Boolean(text.trim() || hasImage) && !saving && !collapsed;
+  const canSubmit =
+    Boolean(text.trim() || hasImage) && !saving && !collapsed && !checkingImage && !validationError;
   const draftIssue = draftStatus === 'unavailable' || draftStatus === 'error';
 
   useEffect(() => {
@@ -76,15 +96,20 @@ export function PostEditor({ user, post, onCancel, draftState }) {
     textareaRef.current?.focus({ preventScroll: true });
   }
 
-  function selectImage(event) {
+  async function selectImage(event) {
     const selected = event.target.files?.[0];
     event.target.value = '';
-    if (!selected) return;
-    const issue = validateImageFile(selected);
-    if (issue) {
-      setError(issue);
+    if (!selected || checkingImage) return;
+    setConfirmDiscard(false);
+    setCheckingImage(true);
+    const result = await inspectImageFile(selected);
+    if (!mounted.current) return;
+    setCheckingImage(false);
+    if (result.error) {
+      setError(result.error);
       return;
     }
+    setSelectedImageSize({ file: selected, ...result });
     void updateDraft({ file: selected });
     setImageAction('replace');
     setError(null);
@@ -123,6 +148,8 @@ export function PostEditor({ user, post, onCancel, draftState }) {
       }
     } catch (failure) {
       setError(postError(failure));
+      if (failure.response?.status === 401)
+        void queryClient.invalidateQueries({ queryKey: authKey });
     } finally {
       setSaving(false);
     }
@@ -132,7 +159,7 @@ export function PostEditor({ user, post, onCancel, draftState }) {
     <form
       className={`${editing ? styles.inlineEditor : styles.composer}${animateDisclosure ? ` ${styles.animateDisclosure}` : ''}`}
       onSubmit={submit}
-      aria-busy={saving}
+      aria-busy={saving || checkingImage}
     >
       <fieldset className={styles.editorFields} disabled={saving}>
         <div className={styles.composerHeading}>
@@ -188,6 +215,8 @@ export function PostEditor({ user, post, onCancel, draftState }) {
                   void updateDraft({ text: event.target.value });
                   setError(null);
                 }}
+                dir="auto"
+                aria-invalid={Boolean(textValidation)}
                 maxLength={maxPostLength}
                 placeholder="What's on your mind?"
                 rows={4}
@@ -203,6 +232,7 @@ export function PostEditor({ user, post, onCancel, draftState }) {
                   <button
                     type="button"
                     className={styles.removeImage}
+                    disabled={checkingImage}
                     onClick={removeAttachment}
                     aria-label="Remove attachment"
                   >
@@ -217,25 +247,29 @@ export function PostEditor({ user, post, onCancel, draftState }) {
                 accept="image/jpeg,image/png,image/webp"
                 hidden
               />
-              {error && (
+              {(error || validationError) && (
                 <p className={styles.error} role="alert">
-                  {error}
+                  {error || validationError}
                 </p>
               )}
               <div className={styles.composerFooter}>
                 <button
                   className={styles.secondaryButton}
                   type="button"
+                  disabled={checkingImage}
                   onClick={() => inputRef.current?.click()}
                 >
                   <ImagePlus size={20} aria-hidden="true" />
-                  <span>{hasImage ? 'Replace image' : 'Add image'}</span>
+                  <span>
+                    {checkingImage ? 'Checking image…' : hasImage ? 'Replace image' : 'Add image'}
+                  </span>
                 </button>
                 {!editing && hasDraft && (
                   <button
                     ref={discardRef}
                     className={styles.discardDraftButton}
                     type="button"
+                    disabled={checkingImage}
                     onClick={() => setConfirmDiscard(true)}
                   >
                     Discard draft

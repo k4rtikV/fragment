@@ -18,11 +18,12 @@ import {
 import postStyles from '../posts/Posts.module.css';
 import styles from './Comments.module.css';
 
-const maxCommentLength = 500;
+import { maxCommentLength, textIssue } from '../../../../shared/inputPolicy.js';
 
 function CommentComposer({ postId }) {
   const [text, setText] = useState('');
   const [error, setError] = useState(null);
+  const validationError = text.trim() ? textIssue(text, maxCommentLength) : null;
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (text) => createComment({ id: postId, text }),
@@ -40,7 +41,7 @@ function CommentComposer({ postId }) {
 
   function submit(event) {
     event.preventDefault();
-    if (text.trim() && !mutation.isPending) mutation.mutate(text.trim());
+    if (text.trim() && !validationError && !mutation.isPending) mutation.mutate(text.trim());
   }
 
   return (
@@ -56,12 +57,14 @@ function CommentComposer({ postId }) {
         }}
         placeholder="Join the conversation…"
         rows={3}
+        dir="auto"
+        aria-invalid={Boolean(validationError)}
         maxLength={maxCommentLength}
         disabled={mutation.isPending}
       />
-      {error && (
+      {(error || validationError) && (
         <p className={postStyles.error} role="alert">
-          {error}
+          {error || validationError}
         </p>
       )}
       <div className={styles.composerFooter}>
@@ -71,7 +74,7 @@ function CommentComposer({ postId }) {
         <button
           className={postStyles.primaryButton}
           type="submit"
-          disabled={!text.trim() || mutation.isPending}
+          disabled={!text.trim() || Boolean(validationError) || mutation.isPending}
         >
           {mutation.isPending ? (
             <LoaderCircle className={postStyles.spinner} size={17} />
@@ -153,7 +156,9 @@ function CommentItem({ comment, postId, user }) {
             </button>
           )}
         </header>
-        <p className={styles.commentText}>{comment.text}</p>
+        <p className={styles.commentText} dir="auto">
+          {comment.text}
+        </p>
         {ownsComment && confirm && (
           <div
             className={postStyles.deletePrompt}

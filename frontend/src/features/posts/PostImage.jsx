@@ -69,6 +69,7 @@ function ImageLightbox({ image, alt, onClose, triggerRef }) {
 
 export function PostImage({ image, authorName, detail = false }) {
   const [expanded, setExpanded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const triggerRef = useRef(null);
   const alt = `Image shared by ${authorName}`;
 
@@ -78,20 +79,27 @@ export function PostImage({ image, authorName, detail = false }) {
         ref={triggerRef}
         type="button"
         className={styles.postImageWrap}
-        aria-label={`Expand image shared by ${authorName}`}
-        aria-haspopup="dialog"
-        title="View larger image"
-        onClick={() => setExpanded(true)}
+        aria-label={
+          failed ? `Retry image shared by ${authorName}` : `Expand image shared by ${authorName}`
+        }
+        aria-haspopup={failed ? undefined : 'dialog'}
+        title={failed ? 'Retry image' : 'View larger image'}
+        onClick={() => (failed ? setFailed(false) : setExpanded(true))}
       >
-        <img
-          className={styles.postImage}
-          src={image.url}
-          alt={alt}
-          width={image.width}
-          height={image.height}
-          loading={detail ? 'eager' : 'lazy'}
-          decoding="async"
-        />
+        {failed ? (
+          <span className={styles.imageUnavailable}>Image unavailable · Retry</span>
+        ) : (
+          <img
+            className={styles.postImage}
+            src={image.url}
+            alt={alt}
+            width={image.width}
+            height={image.height}
+            loading={detail ? 'eager' : 'lazy'}
+            decoding="async"
+            onError={() => setFailed(true)}
+          />
+        )}
       </button>
       {expanded && (
         <ImageLightbox

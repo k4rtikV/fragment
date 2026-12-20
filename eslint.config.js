@@ -14,6 +14,11 @@ export default [
     },
   },
   {
+    files: ['shared/**/*.js'],
+    languageOptions: { globals: { TextEncoder: 'readonly' } },
+    rules: { 'no-control-regex': 'off' }, // Intentionally reject control characters in user input.
+  },
+  {
     files: ['frontend/src/**/*.{js,jsx}'],
     languageOptions: {
       globals: globals.browser,

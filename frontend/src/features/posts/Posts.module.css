@@ -930,3 +930,10 @@
     padding-inline: 6px;
   }
 }
+
+.imageUnavailable {
+  display: block;
+  padding: 2rem 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
