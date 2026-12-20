@@ -57,6 +57,7 @@ export function LikeButton({ post, user }) {
         action="like"
         className={`${styles.stat} ${styles.likeButton}`}
         aria-label={`Sign in to like post, ${post.likesCount} likes`}
+        title="Sign in to like post"
       >
         <Heart size={19} aria-hidden="true" />
       </GuestAction>
@@ -69,6 +70,7 @@ export function LikeButton({ post, user }) {
       aria-pressed={post.likedByMe}
       aria-label={`${post.likedByMe ? 'Unlike' : 'Like'} post, ${post.likesCount} likes`}
       title={post.likedByMe ? 'Unlike' : 'Like'}
+      aria-busy={mutation.isPending}
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(!post.likedByMe)}
     >

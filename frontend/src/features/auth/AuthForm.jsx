@@ -43,7 +43,7 @@ export function PasswordField({ register, error, autocomplete, hint, onChange })
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >
-          {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+          {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
         </button>
       </div>
     </Field>
@@ -52,7 +52,7 @@ export function PasswordField({ register, error, autocomplete, hint, onChange })
 
 export function AuthCard({ title, description, formError, children, footer, returnTo = '/' }) {
   return (
-    <section className={styles.card} aria-labelledby="auth-title">
+    <section className={`${styles.card} route-enter`} aria-labelledby="auth-title">
       <h1 id="auth-title">{title}</h1>
       <p className={styles.description}>{description}</p>
       {formError && (

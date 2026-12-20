@@ -1,10 +1,14 @@
 .dialog {
-  width: min(420px, calc(100% - 32px));
+  width: min(420px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 0;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
+  box-shadow: 0 16px 64px rgb(0 0 0 / 24%);
   background: var(--surface);
   color: var(--text);
 }
@@ -16,7 +20,7 @@
 .panel {
   display: grid;
   gap: 12px;
-  padding: 20px;
+  padding: 0 var(--card-padding) var(--card-padding);
 }
 
 .heading {
@@ -24,6 +28,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 12px;
+  background: var(--surface);
 }
 
 .heading h2 {
@@ -72,4 +81,13 @@
   color: var(--muted);
   margin: 0;
   font-size: 0.9rem;
+}
+
+.person:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .person:hover {
+    background: var(--hover-surface);
+  }
 }

@@ -17,8 +17,8 @@
 .stateCard {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px;
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
   min-width: 0;
 }
 
@@ -57,7 +57,6 @@
   margin: 0;
   padding: 0;
   min-inline-size: 0;
-  gap: 14px;
 }
 
 .composerHeading,
@@ -72,6 +71,73 @@
   font-weight: 680;
 }
 
+.composerTitle {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.draftSummary {
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.iconButton.composerToggle {
+  flex: 0 0 var(--control-target);
+  width: var(--control-target);
+  padding: 0;
+}
+
+.composerToggle:disabled {
+  opacity: 0.6;
+}
+
+.composerToggle svg {
+  transform: rotate(180deg);
+}
+
+.animateDisclosure .composerToggle svg {
+  transition: transform var(--motion-enter) var(--motion-ease);
+}
+
+.composerToggle[aria-expanded='false'] svg {
+  transform: rotate(0);
+}
+
+/* Keep the actual editor mounted so text, selected files, previews and errors survive
+   collapse. The inert region cannot receive focus or trigger hidden actions. */
+.editorRegion {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-width: 0;
+  margin-inline: -5px;
+}
+
+/* Disclosure motion is opt-in on interaction, never during initial restoration. */
+.animateDisclosure .editorRegion {
+  transition: grid-template-rows var(--motion-enter) var(--motion-ease);
+}
+
+.editorCollapsed {
+  grid-template-rows: 0fr;
+}
+
+.editorClip {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.editorContent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 5px 5px;
+  min-width: 0;
+}
+
 .avatar {
   display: grid;
   place-items: center;
@@ -82,14 +148,18 @@
   color: var(--accent-contrast);
   background: var(--accent);
   font-weight: 750;
+  font-size: 1.15rem;
+  letter-spacing: -0.045em;
+  line-height: 1;
 }
 
 .editorFields textarea {
   width: 100%;
+  min-width: 0;
   min-height: 100px;
   resize: vertical;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   color: var(--text);
   background: var(--background);
@@ -112,6 +182,7 @@
 .preview img {
   width: 100%;
   max-height: 320px;
+  height: auto;
   display: block;
   object-fit: contain;
 }
@@ -123,11 +194,27 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  width: 34px;
-  height: 34px;
+  width: var(--control-target);
+  height: var(--control-target);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
+}
+
+.discardDraftButton {
+  min-height: var(--control-target);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+
+.discardDraftButton:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--hover-surface);
 }
 
 .composerFooter {
@@ -141,6 +228,8 @@
   font-size: 0.78rem;
   color: var(--muted);
   margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .primaryButton,
@@ -152,10 +241,10 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: var(--control-target);
   padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
   font-weight: 650;
   font-size: 0.86rem;
   line-height: 1.2;
@@ -193,11 +282,43 @@
   overflow-wrap: anywhere;
 }
 
+.ownPost {
+  border-color: var(--own-post-border);
+}
+
+.authorTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  min-width: 0;
+}
+
+.authorTitle strong {
+  min-width: 0;
+}
+
+.ownPostLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--own-post-accent);
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ownPostLabel svg {
+  flex-shrink: 0;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 0.79rem;
   color: var(--muted);
 }
@@ -219,7 +340,8 @@
 .menu summary {
   list-style: none;
   cursor: pointer;
-  min-width: 40px;
+  min-width: var(--control-target);
+  padding: 0;
 }
 
 .menu summary::-webkit-details-marker {
@@ -246,6 +368,7 @@
   align-items: center;
   gap: 8px;
   padding: 11px;
+  min-height: var(--control-target);
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -291,26 +414,59 @@
 .postFooter {
   display: flex;
   align-items: center;
-  gap: 23px;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-top: 17px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
+.engagementActions,
+.utilityActions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.utilityActions {
+  margin-left: auto;
+}
+
+/* One cell for comments/bookmarks, two for likes/share. Long counts can
+   expand their cells; keep the action pairs together when space runs out. */
+.commentButton,
+.bookmarkButton,
+.shareButton {
+  min-height: calc(var(--control-target) + 2px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
 .stat {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-height: var(--control-target);
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   font-size: 0.88rem;
   text-decoration: none;
 }
 
+.stat.commentButton {
+  min-height: calc(var(--control-target) + 2px);
+  min-width: calc(var(--control-target) + 2px);
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+}
+
 .shareButton {
-  min-height: 34px;
+  min-width: calc(2 * var(--control-target) + 2px);
   color: var(--muted);
-  border: 0;
-  padding: 6px;
+  padding: 6px 8px;
 }
 
 .inlineEditor {
@@ -367,8 +523,10 @@
 
 .loadMore {
   align-self: center;
+  min-height: var(--control-target);
+  max-width: 100%;
   padding: 11px 22px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 9px;
   color: var(--text);
   background: var(--surface);
@@ -384,6 +542,9 @@
   align-items: center;
   gap: 8px;
   align-self: flex-start;
+  min-height: var(--control-target);
+  border-radius: var(--radius-control);
+  padding: 0 4px;
   color: var(--muted);
   text-decoration: none;
 }
@@ -399,15 +560,9 @@
 }
 
 @media (max-width: 480px) {
-  .composer,
-  .postCard,
-  .guestCard {
-    padding: 15px;
-  }
-
   .avatar {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
   }
 
   .composerFooter {
@@ -424,7 +579,7 @@
   }
 
   .postFooter {
-    gap: 16px;
+    gap: 4px;
   }
 }
 
@@ -438,16 +593,11 @@
   border: 0;
   background: transparent;
   padding: 6px 0;
-  min-height: 34px;
+  min-height: var(--control-target);
 }
 
 .likeButton:disabled {
   opacity: 0.65;
-}
-
-.stat:hover,
-.shareButton:hover {
-  color: var(--accent);
 }
 
 .liked,
@@ -567,8 +717,8 @@
 
 .feedSort,
 .sortRefresh {
-  height: 36px;
-  border: 1px solid var(--border);
+  height: var(--control-target);
+  border: 1px solid var(--control-border);
   border-radius: 9px;
   color: var(--text);
   background: var(--surface);
@@ -585,7 +735,8 @@
 .sortRefresh {
   display: grid;
   place-items: center;
-  width: 36px;
+  width: var(--control-target);
+  flex-shrink: 0;
   padding: 0;
   color: var(--muted);
 }
@@ -600,16 +751,12 @@
 }
 
 .bookmarkButton {
-  margin-left: auto;
-  min-width: 34px;
-  min-height: 34px;
+  min-width: calc(var(--control-target) + 2px);
   display: inline-grid;
   place-items: center;
-  border: 0;
   background: transparent;
   color: var(--muted);
   padding: 6px;
-  border-radius: 6px;
   text-decoration: none;
 }
 
@@ -626,10 +773,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
 }
 
 .likeGroup .likeButton {
-  min-width: 28px;
+  min-width: var(--control-target);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
   justify-content: center;
 }
 
@@ -638,9 +788,12 @@
   background: transparent;
   color: var(--muted);
   font-size: 0.88rem;
-  min-width: 28px;
-  min-height: 34px;
-  padding: 6px 3px;
+  min-width: var(--control-target);
+  min-height: var(--control-target);
+  padding: 6px 8px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -651,4 +804,129 @@
 
 .likeCount.liked {
   color: var(--danger);
+}
+
+.guestCard > div {
+  min-width: 0;
+}
+.meta a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.postFooter svg,
+.composerFooter svg,
+.menuPanel svg {
+  flex-shrink: 0;
+}
+.likeGroup > button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline-offset: -3px;
+}
+.shareButton,
+.bookmarkButton,
+.stat,
+.likeCount {
+  touch-action: manipulation;
+}
+.sortRefresh[aria-busy='true'] svg {
+  animation: spin 1s linear infinite;
+}
+.menu[open] .menuPanel {
+  animation: fragment-fade var(--motion-fast) ease-out;
+}
+.lightbox[open] {
+  animation-name: fragment-fade;
+}
+.likeButton svg,
+.bookmarkButton svg {
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.likeButton:not(:disabled):active svg,
+.bookmarkButton:not(:disabled):active svg {
+  transform: scale(0.86);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:not(:disabled):hover {
+    background: var(--accent-hover);
+  }
+  .secondaryButton:not(:disabled):hover,
+  .iconButton:hover,
+  .dangerButton:not(:disabled):hover,
+  .loadMore:not(:disabled):hover,
+  .removeImage:hover,
+  .feedSort:hover {
+    background: var(--hover-surface);
+    border-color: var(--accent);
+  }
+  .dangerButton:not(:disabled):hover {
+    border-color: var(--danger);
+  }
+  .shareButton:hover,
+  .bookmarkButton:not(:disabled):hover,
+  .stat:not(:disabled):hover,
+  .likeCount:hover,
+  .backLink:hover {
+    background: var(--hover-surface);
+  }
+  .postImageWrap:hover {
+    border-color: var(--accent);
+  }
+}
+
+@media (max-width: 480px) {
+  .guestActions {
+    width: 100%;
+  }
+  .guestActions > a {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .avatar.largeAvatar {
+    width: 56px;
+    height: 56px;
+    font-size: 1.5rem;
+  }
+  .deletePrompt p {
+    flex: 1 1 100%;
+  }
+  .deletePrompt > button {
+    flex: 1;
+  }
+  .loadMore {
+    width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .feedHeading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .feedSortActions {
+    margin-left: 0;
+  }
+  .feedSort {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .postHeader,
+  .composerHeading {
+    gap: 8px;
+  }
+  .stat,
+  .shareButton {
+    padding-inline: 6px;
+  }
+  .stat.commentButton {
+    padding-inline: 4px;
+  }
+  .likeCount {
+    padding-inline: 6px;
+  }
 }

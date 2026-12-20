@@ -52,7 +52,7 @@ export function ProfilePage() {
   }, [username]);
 
   return (
-    <div className={styles.feed}>
+    <div className={`${styles.feed} route-enter`}>
       <Link className={styles.backLink} to="/">
         <ArrowLeft size={18} /> Back to feed
       </Link>

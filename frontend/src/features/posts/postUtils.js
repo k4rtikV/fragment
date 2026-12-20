@@ -1,6 +1,11 @@
 export const maxPostLength = 1000;
 export const maxImageBytes = 3 * 1024 * 1024;
 
+export function avatarInitial(name) {
+  const initial = Array.from(name?.trim() ?? '')[0]?.toLowerCase() || '?';
+  return `${initial}.`;
+}
+
 const validMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export function validateImageFile(file) {

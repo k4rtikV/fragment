@@ -1,21 +1,34 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
+import { ChevronDown, ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
+import { usePostDraft } from './usePostDraft.js';
 import { profileKeys } from '../profiles/profilesApi.js';
 import { createPost, postError, postKeys, refreshPostQueries, updatePost } from './postsApi.js';
 import { maxPostLength, validateImageFile } from './postUtils.js';
 import styles from './Posts.module.css';
 
-export function PostEditor({ user, post, onCancel }) {
+export function EditPostEditor({ user, post, onCancel }) {
+  const draftState = usePostDraft({ userId: user.id, editing: true, initialText: post.text ?? '' });
+  return <PostEditor user={user} post={post} onCancel={onCancel} draftState={draftState} />;
+}
+
+export function PostEditor({ user, post, onCancel, draftState }) {
   const editing = Boolean(post);
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
-  const [text, setText] = useState(post?.text ?? '');
+  const textareaRef = useRef(null);
+  const countId = editing ? `edit-${post.id}-length` : 'post-text-length';
+  const contentId = editing ? `edit-${post.id}-content` : 'create-post-content';
+  const { draft, updateDraft, status: draftStatus, restoredImageSize } = draftState;
+  const { text, file, collapsed } = draft;
+  const [animateDisclosure, setAnimateDisclosure] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const discardRef = useRef(null);
+  const discardCancelRef = useRef(null);
   const [version] = useState(post?.version ?? 0);
   const [imageAction, setImageAction] = useState('keep');
-  const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -25,6 +38,10 @@ export function PostEditor({ user, post, onCancel }) {
   });
 
   useEffect(() => {
+    if (editing) textareaRef.current?.focus();
+  }, [editing]);
+
+  useLayoutEffect(() => {
     if (!file) {
       setPreview(null);
       return;
@@ -37,7 +54,27 @@ export function PostEditor({ user, post, onCancel }) {
   const existingImage = imageAction === 'keep' ? post?.image : null;
   const hasImage = Boolean(file || existingImage);
   const imageUrl = file ? preview : existingImage?.url;
-  const canSubmit = Boolean(text.trim() || hasImage) && !saving;
+  const imageSize = file && restoredImageSize?.file === file ? restoredImageSize : null;
+  const hasDraft = Boolean(text.length || hasImage);
+  const canSubmit = Boolean(text.trim() || hasImage) && !saving && !collapsed;
+  const draftIssue = draftStatus === 'unavailable' || draftStatus === 'error';
+
+  useEffect(() => {
+    if (confirmDiscard) discardCancelRef.current?.focus({ preventScroll: true });
+  }, [confirmDiscard]);
+
+  function cancelDiscard() {
+    setConfirmDiscard(false);
+    discardRef.current?.focus({ preventScroll: true });
+  }
+
+  async function discardDraft() {
+    setConfirmDiscard(false);
+    setError(null);
+    setImageAction('keep');
+    await updateDraft({ text: '', file: null });
+    textareaRef.current?.focus({ preventScroll: true });
+  }
 
   function selectImage(event) {
     const selected = event.target.files?.[0];
@@ -48,13 +85,13 @@ export function PostEditor({ user, post, onCancel }) {
       setError(issue);
       return;
     }
-    setFile(selected);
+    void updateDraft({ file: selected });
     setImageAction('replace');
     setError(null);
   }
 
   function removeAttachment() {
-    setFile(null);
+    void updateDraft({ file: null });
     setImageAction('remove');
     setError(null);
   }
@@ -67,6 +104,14 @@ export function PostEditor({ user, post, onCancel }) {
 
     try {
       const saved = await mutation.mutateAsync({ text: text.trim(), image: file, imageAction });
+      // The server accepted the post. Clear the local draft before refetching,
+      // so a subsequent cache refresh failure cannot leave a published draft behind.
+      if (!editing) {
+        const cleared = await updateDraft({ text: '', file: null, collapsed: false });
+        setImageAction('keep');
+        setConfirmDiscard(false);
+        if (!cleared) toast.warning('Post published. Local draft storage could not be cleared.');
+      }
       queryClient.setQueryData(postKeys.detailFor(saved.id, user.id), saved);
       await Promise.all([
         refreshPostQueries(queryClient, saved.id),
@@ -75,10 +120,6 @@ export function PostEditor({ user, post, onCancel }) {
       toast.success(editing ? 'Post updated.' : 'Post published.');
       if (editing) {
         onCancel?.();
-      } else {
-        setText('');
-        setFile(null);
-        setImageAction('keep');
       }
     } catch (failure) {
       setError(postError(failure));
@@ -89,74 +130,160 @@ export function PostEditor({ user, post, onCancel }) {
 
   return (
     <form
-      className={editing ? styles.inlineEditor : styles.composer}
+      className={`${editing ? styles.inlineEditor : styles.composer}${animateDisclosure ? ` ${styles.animateDisclosure}` : ''}`}
       onSubmit={submit}
       aria-busy={saving}
     >
       <fieldset className={styles.editorFields} disabled={saving}>
         <div className={styles.composerHeading}>
           {!editing && <Avatar name={user.displayName} username={user.username} />}
-          <label htmlFor={editing ? `edit-${post.id}` : 'post-text'}>
-            {editing ? 'Edit post' : 'Create post'}
-          </label>
-        </div>
-        <textarea
-          id={editing ? `edit-${post.id}` : 'post-text'}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setError(null);
-          }}
-          maxLength={maxPostLength}
-          placeholder="What's on your mind?"
-          rows={4}
-        />
-        {imageUrl && (
-          <div className={styles.preview}>
-            <img src={imageUrl} alt="Selected attachment" />
+          <div className={styles.composerTitle}>
+            <label htmlFor={editing ? `edit-${post.id}` : 'post-text'}>
+              {editing ? 'Edit post' : 'Create post'}
+            </label>
+            {!editing && hasDraft && !draftIssue && (
+              <span className={styles.draftSummary}>
+                {draftStatus === 'saving' ? 'Saving draft…' : 'Draft saved locally'}
+                {collapsed && hasImage ? ' · Image attached' : ''}
+              </span>
+            )}
+            {!editing && draftIssue && (
+              <span className={`${styles.draftSummary} ${styles.error}`} role="alert">
+                Draft storage unavailable. Reload may lose changes or restore an older draft.
+              </span>
+            )}
+          </div>
+          {!editing && (
             <button
               type="button"
-              className={styles.removeImage}
-              onClick={removeAttachment}
-              aria-label="Remove attachment"
+              className={`${styles.iconButton} ${styles.composerToggle}`}
+              aria-label={collapsed ? 'Expand create post' : 'Collapse create post'}
+              aria-expanded={!collapsed}
+              aria-controls={contentId}
+              title={collapsed ? 'Expand create post' : 'Collapse create post'}
+              onClick={() => {
+                setConfirmDiscard(false);
+                setAnimateDisclosure(true);
+                void updateDraft({ collapsed: !collapsed });
+              }}
             >
-              <X size={19} />
-            </button>
-          </div>
-        )}
-        <input
-          type="file"
-          ref={inputRef}
-          onChange={selectImage}
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-        />
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.composerFooter}>
-          <button
-            className={styles.secondaryButton}
-            type="button"
-            onClick={() => inputRef.current?.click()}
-          >
-            <ImagePlus size={20} />
-            <span>{hasImage ? 'Replace image' : 'Add image'}</span>
-          </button>
-          <span className={styles.characterCount}>
-            {text.length}/{maxPostLength}
-          </span>
-          {editing && (
-            <button className={styles.secondaryButton} type="button" onClick={onCancel}>
-              Cancel
+              <ChevronDown size={22} aria-hidden="true" />
             </button>
           )}
-          <button className={styles.primaryButton} type="submit" disabled={!canSubmit}>
-            {saving ? <LoaderCircle size={18} className={styles.spinner} /> : <Send size={18} />}
-            {saving ? 'Saving…' : editing ? 'Save' : 'Post'}
-          </button>
+        </div>
+        <div
+          id={contentId}
+          className={`${styles.editorRegion} ${collapsed ? styles.editorCollapsed : ''}`}
+          inert={collapsed}
+          aria-hidden={collapsed || undefined}
+        >
+          <div className={styles.editorClip}>
+            <div className={styles.editorContent}>
+              <textarea
+                ref={textareaRef}
+                aria-describedby={countId}
+                id={editing ? `edit-${post.id}` : 'post-text'}
+                value={text}
+                onChange={(event) => {
+                  void updateDraft({ text: event.target.value });
+                  setError(null);
+                }}
+                maxLength={maxPostLength}
+                placeholder="What's on your mind?"
+                rows={4}
+              />
+              {imageUrl && (
+                <div className={styles.preview}>
+                  <img
+                    src={imageUrl}
+                    alt="Selected attachment"
+                    width={imageSize?.width}
+                    height={imageSize?.height}
+                  />
+                  <button
+                    type="button"
+                    className={styles.removeImage}
+                    onClick={removeAttachment}
+                    aria-label="Remove attachment"
+                  >
+                    <X size={19} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <input
+                type="file"
+                ref={inputRef}
+                onChange={selectImage}
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+              />
+              {error && (
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+              )}
+              <div className={styles.composerFooter}>
+                <button
+                  className={styles.secondaryButton}
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  <ImagePlus size={20} aria-hidden="true" />
+                  <span>{hasImage ? 'Replace image' : 'Add image'}</span>
+                </button>
+                {!editing && hasDraft && (
+                  <button
+                    ref={discardRef}
+                    className={styles.discardDraftButton}
+                    type="button"
+                    onClick={() => setConfirmDiscard(true)}
+                  >
+                    Discard draft
+                  </button>
+                )}
+                <span id={countId} className={styles.characterCount}>
+                  {text.length}/{maxPostLength}
+                </span>
+                {editing && (
+                  <button className={styles.secondaryButton} type="button" onClick={onCancel}>
+                    Cancel
+                  </button>
+                )}
+                <button className={styles.primaryButton} type="submit" disabled={!canSubmit}>
+                  {saving ? (
+                    <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
+                  ) : (
+                    <Send size={18} aria-hidden="true" />
+                  )}
+                  {saving ? 'Saving…' : editing ? 'Save' : 'Post'}
+                </button>
+              </div>
+              {!editing && confirmDiscard && hasDraft && (
+                <div
+                  className={styles.deletePrompt}
+                  role="group"
+                  aria-label="Confirm draft discard"
+                >
+                  <p>Discard this draft and its attachment?</p>
+                  <button
+                    ref={discardCancelRef}
+                    className={styles.secondaryButton}
+                    type="button"
+                    onClick={cancelDiscard}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className={styles.dangerButton}
+                    type="button"
+                    onClick={() => void discardDraft()}
+                  >
+                    Discard
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </fieldset>
     </form>

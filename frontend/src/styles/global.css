@@ -17,6 +17,21 @@
   --accent-contrast: #223548;
   --focus: #c1d8da;
   --danger: #f0aeb4;
+  --own-post-accent: #efc46e;
+  --own-post-border: #a58a57;
+  --control-border: #73899b;
+  --accent-hover: #d2e4e5;
+  --hover-surface: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --radius-card: 16px;
+  --radius-control: 9px;
+  --content-width: 740px;
+  --gutter: clamp(12px, 4vw, 20px);
+  --card-padding: clamp(14px, 4vw, 20px);
+  --control-target: 44px;
+  --header-height: 73px;
+  --motion-fast: 140ms;
+  --motion-enter: 180ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
 :root[data-theme='light'] {
@@ -30,6 +45,10 @@
   --accent-contrast: #ffffff;
   --focus: #395a70;
   --danger: #a12637;
+  --own-post-accent: #795213;
+  --own-post-border: #aa8037;
+  --control-border: #788b99;
+  --accent-hover: #2d4e63;
 }
 
 * {
@@ -46,7 +65,8 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -64,5 +84,103 @@ a {
 
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 4px;
+  outline-offset: 3px;
+}
+
+html {
+  scroll-padding-top: calc(var(--header-height) + 12px);
+}
+
+button,
+summary,
+a,
+input,
+textarea,
+select {
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+button:not(:disabled):not([aria-label^='Expand image']):active,
+summary:active {
+  transform: translateY(1px);
+}
+
+input:focus,
+textarea:focus,
+select:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.route-enter {
+  animation: fragment-page-enter var(--motion-enter) var(--motion-ease) backwards;
+}
+
+dialog[open] {
+  animation: fragment-dialog-enter var(--motion-enter) var(--motion-ease) backwards;
+}
+
+dialog[open]::backdrop {
+  animation: fragment-fade var(--motion-enter) ease-out backwards;
+}
+
+@keyframes fragment-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fragment-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fragment-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --header-height: 65px;
+  }
+}
+
+@media (max-width: 360px) {
+  :root {
+    --control-target: 40px;
+    --header-height: 61px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

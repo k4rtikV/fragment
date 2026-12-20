@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, Link2, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import { Ellipsis, Link2, MessageCircle, Pencil, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from './Avatar.jsx';
 import { ProfileLink } from './ProfileLink.jsx';
 import { profileKeys } from '../profiles/profilesApi.js';
-import { PostEditor } from './PostEditor.jsx';
+import { EditPostEditor } from './PostEditor.jsx';
 import { BookmarkButton } from './BookmarkButton.jsx';
 import { LikeButton } from './LikeButton.jsx';
 import { LikeCount } from './LikeCount.jsx';
@@ -18,8 +18,10 @@ import { timeLabel } from './postUtils.js';
 import styles from './Posts.module.css';
 
 export function PostCard({ post, user, onDeleted, detail = false }) {
-  const ownsPost = user?.id === post.author.id;
+  const ownsPost = Boolean(user && user.id === post.author.id);
   const menuRef = useRef(null);
+  const cancelDeleteRef = useRef(null);
+  const restoreOptionsFocus = useRef(false);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -51,6 +53,25 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
     onError: (error) => toast.error(postError(error)),
   });
 
+  useLayoutEffect(() => {
+    if (confirmDelete) {
+      cancelDeleteRef.current?.focus({ preventScroll: true });
+    } else if (!editing && restoreOptionsFocus.current) {
+      restoreOptionsFocus.current = false;
+      menuRef.current?.querySelector('summary')?.focus({ preventScroll: true });
+    }
+  }, [confirmDelete, editing]);
+
+  function closeEditor() {
+    restoreOptionsFocus.current = true;
+    setEditing(false);
+  }
+
+  function cancelDelete() {
+    restoreOptionsFocus.current = true;
+    setConfirmDelete(false);
+  }
+
   function closeMenu() {
     if (menuRef.current) menuRef.current.open = false;
   }
@@ -66,13 +87,24 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
   }
 
   return (
-    <article className={styles.postCard} aria-label={`Post by ${post.author.displayName}`}>
+    <article
+      className={`${styles.postCard}${ownsPost ? ` ${styles.ownPost}` : ''}`}
+      aria-label={`Post by ${post.author.displayName}`}
+    >
       <header className={styles.postHeader}>
         <Avatar name={post.author.displayName} username={post.author.username} />
         <div className={styles.author}>
-          <strong>
-            <ProfileLink username={post.author.username}>{post.author.displayName}</ProfileLink>
-          </strong>
+          <div className={styles.authorTitle}>
+            <strong>
+              <ProfileLink username={post.author.username}>{post.author.displayName}</ProfileLink>
+            </strong>
+            {ownsPost && (
+              <span className={styles.ownPostLabel}>
+                <Star size={13} fill="currentColor" aria-hidden="true" />
+                Your post
+              </span>
+            )}
+          </div>
           <div className={styles.meta}>
             <ProfileLink username={post.author.username}>@{post.author.username}</ProfileLink>
             <span aria-hidden="true">·</span>
@@ -87,9 +119,9 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
           </div>
         </div>
         {ownsPost && !editing && (
-          <details className={styles.menu} ref={menuRef}>
-            <summary className={styles.iconButton} aria-label="Post options">
-              <Ellipsis size={22} />
+          <details className={styles.menu} ref={menuRef} name="fragment-post-actions">
+            <summary className={styles.iconButton} aria-label="Post options" title="Post options">
+              <Ellipsis size={22} aria-hidden="true" />
             </summary>
             <div className={styles.menuPanel}>
               <button
@@ -100,7 +132,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
                   setEditing(true);
                 }}
               >
-                <Pencil size={16} /> Edit post
+                <Pencil size={16} aria-hidden="true" /> Edit post
               </button>
               <button
                 type="button"
@@ -110,7 +142,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
                   setConfirmDelete(true);
                 }}
               >
-                <Trash2 size={16} /> Delete post
+                <Trash2 size={16} aria-hidden="true" /> Delete post
               </button>
             </div>
           </details>
@@ -118,7 +150,7 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
       </header>
 
       {editing && ownsPost ? (
-        <PostEditor user={user} post={post} onCancel={() => setEditing(false)} />
+        <EditPostEditor user={user} post={post} onCancel={closeEditor} />
       ) : (
         <>
           {post.text && <p className={styles.postText}>{post.text}</p>}
@@ -135,9 +167,10 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
             <div className={styles.deletePrompt} role="group" aria-label="Confirm post deletion">
               <p>Delete this post? This cannot be undone.</p>
               <button
+                ref={cancelDeleteRef}
                 className={styles.secondaryButton}
                 type="button"
-                onClick={() => setConfirmDelete(false)}
+                onClick={cancelDelete}
                 disabled={remove.isPending}
               >
                 Cancel
@@ -154,37 +187,41 @@ export function PostCard({ post, user, onDeleted, detail = false }) {
           )}
 
           <footer className={styles.postFooter}>
-            <div className={styles.likeGroup}>
-              <LikeButton post={post} user={user} />
-              <LikeCount post={post} />
+            <div className={styles.engagementActions}>
+              <div className={styles.likeGroup}>
+                <LikeButton post={post} user={user} />
+                <LikeCount post={post} />
+              </div>
+              {detail ? (
+                <a
+                  href="#comments"
+                  className={`${styles.stat} ${styles.commentButton}`}
+                  aria-label={`${post.commentsCount} comments`}
+                >
+                  <MessageCircle size={19} aria-hidden="true" /> {post.commentsCount}
+                </a>
+              ) : (
+                <Link
+                  to={`/posts/${post.id}#comments`}
+                  className={`${styles.stat} ${styles.commentButton}`}
+                  aria-label={`${post.commentsCount} comments, open post`}
+                >
+                  <MessageCircle size={19} aria-hidden="true" /> {post.commentsCount}
+                </Link>
+              )}
             </div>
-            {detail ? (
-              <a
-                href="#comments"
-                className={styles.stat}
-                aria-label={`${post.commentsCount} comments`}
+            <div className={styles.utilityActions}>
+              <BookmarkButton post={post} user={user} />
+              <button
+                type="button"
+                className={styles.shareButton}
+                onClick={copyLink}
+                aria-label="Copy post link"
+                title="Copy post link"
               >
-                <MessageCircle size={19} /> {post.commentsCount}
-              </a>
-            ) : (
-              <Link
-                to={`/posts/${post.id}#comments`}
-                className={styles.stat}
-                aria-label={`${post.commentsCount} comments, open post`}
-              >
-                <MessageCircle size={19} /> {post.commentsCount}
-              </Link>
-            )}
-            <BookmarkButton post={post} user={user} />
-            <button
-              type="button"
-              className={styles.shareButton}
-              onClick={copyLink}
-              aria-label="Copy post link"
-              title="Copy post link"
-            >
-              <Link2 size={19} /> <span>Share</span>
-            </button>
+                <Link2 size={19} aria-hidden="true" /> <span>Share</span>
+              </button>
+            </div>
           </footer>
         </>
       )}

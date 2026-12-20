@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 const storageKey = 'fragment.theme';
 
@@ -15,7 +15,7 @@ function readTheme() {
 export function useTheme() {
   const [theme, setTheme] = useState(readTheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     try {

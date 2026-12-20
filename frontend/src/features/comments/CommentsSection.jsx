@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { GuestAction } from '../auth/GuestAction.jsx';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Send, Trash2 } from 'lucide-react';
@@ -48,6 +48,7 @@ function CommentComposer({ postId }) {
       <label htmlFor="comment-text">Write a comment</label>
       <textarea
         id="comment-text"
+        aria-describedby="comment-text-length"
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -64,7 +65,7 @@ function CommentComposer({ postId }) {
         </p>
       )}
       <div className={styles.composerFooter}>
-        <span className={postStyles.characterCount}>
+        <span id="comment-text-length" className={postStyles.characterCount}>
           {text.length}/{maxCommentLength}
         </span>
         <button
@@ -75,7 +76,7 @@ function CommentComposer({ postId }) {
           {mutation.isPending ? (
             <LoaderCircle className={postStyles.spinner} size={17} />
           ) : (
-            <Send size={17} />
+            <Send size={17} aria-hidden="true" />
           )}
           {mutation.isPending ? 'Posting…' : 'Comment'}
         </button>
@@ -86,6 +87,22 @@ function CommentComposer({ postId }) {
 
 function CommentItem({ comment, postId, user }) {
   const [confirm, setConfirm] = useState(false);
+  const deleteRef = useRef(null);
+  const cancelRef = useRef(null);
+  const restoreFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (confirm) cancelRef.current?.focus({ preventScroll: true });
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      deleteRef.current?.focus({ preventScroll: true });
+    }
+  }, [confirm]);
+
+  function closeConfirmation() {
+    restoreFocus.current = true;
+    setConfirm(false);
+  }
   const queryClient = useQueryClient();
   const ownsComment = user?.id === comment.author.id;
   const mutation = useMutation({
@@ -96,7 +113,7 @@ function CommentItem({ comment, postId, user }) {
       toast.success('Comment deleted.');
     },
     onError: async (error) => {
-      setConfirm(false);
+      closeConfirmation();
       toast.error(postError(error));
       if (error.response?.status === 401)
         await queryClient.invalidateQueries({ queryKey: authKey });
@@ -126,12 +143,13 @@ function CommentItem({ comment, postId, user }) {
           {ownsComment && !confirm && (
             <button
               type="button"
+              ref={deleteRef}
               className={styles.deleteIcon}
               aria-label="Delete own comment"
               title="Delete comment"
               onClick={() => setConfirm(true)}
             >
-              <Trash2 size={17} />
+              <Trash2 size={17} aria-hidden="true" />
             </button>
           )}
         </header>
@@ -145,9 +163,10 @@ function CommentItem({ comment, postId, user }) {
             <p>Delete this comment?</p>
             <button
               type="button"
+              ref={cancelRef}
               className={postStyles.secondaryButton}
               disabled={mutation.isPending}
-              onClick={() => setConfirm(false)}
+              onClick={closeConfirmation}
             >
               Cancel
             </button>

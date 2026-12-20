@@ -3,9 +3,9 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--border);
+  width: var(--control-target);
+  height: var(--control-target);
+  border: 1px solid var(--control-border);
   border-radius: 12px;
   color: var(--accent);
   background: var(--surface);
@@ -31,15 +31,17 @@
 
 .panel {
   position: fixed;
-  top: 72px;
+  top: calc(var(--header-height) + 8px);
   left: auto;
-  right: max(16px, calc((100% - 700px) / 2));
+  right: max(var(--gutter), calc((100% - var(--content-width)) / 2 + var(--gutter)));
   bottom: auto;
   margin: 0;
   padding: 0;
-  width: min(390px, calc(100% - 32px));
+  width: min(390px, calc(100% - 2 * var(--gutter)));
   max-width: none;
-  max-height: min(520px, calc(100dvh - 88px));
+  max-height: min(520px, calc(100vh - var(--header-height) - 24px));
+  max-height: min(520px, calc(100dvh - var(--header-height) - 24px));
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
@@ -61,7 +63,7 @@
   gap: 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 12px 14px;
+  padding: 8px 12px;
   z-index: 1;
 }
 
@@ -78,7 +80,9 @@
   color: var(--accent);
   font-weight: 650;
   font-size: 0.78rem;
-  padding: 8px 3px;
+  padding: 8px 5px;
+  min-height: var(--control-target);
+  border-radius: var(--radius-control);
   flex-shrink: 0;
 }
 
@@ -91,7 +95,8 @@
   display: grid;
   place-items: center;
   padding: 6px;
-  border-radius: 6px;
+  width: var(--control-target);
+  border-radius: var(--radius-control);
 }
 
 .list {
@@ -183,12 +188,17 @@
 }
 
 @media (max-width: 360px) {
-  .bell {
-    width: 38px;
-    height: 38px;
-  }
   .heading {
     gap: 6px;
     padding: 10px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bell:hover,
+  .close:hover,
+  .markAll:not(:disabled):hover {
+    background: var(--hover-surface);
+    border-color: var(--accent);
   }
 }

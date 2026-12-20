@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Moon, Sun } from 'lucide-react';
@@ -11,6 +11,7 @@ import { FeedPage } from './pages/FeedPage.jsx';
 import { NotificationBell } from './features/notifications/NotificationBell.jsx';
 import { isViewerNotificationQuery } from './features/notifications/notificationsApi.js';
 import { isViewerPostQuery } from './features/posts/postsApi.js';
+import { avatarInitial } from './features/posts/postUtils.js';
 import { profilePath } from './features/posts/ProfileLink.jsx';
 import styles from './App.module.css';
 
@@ -32,7 +33,50 @@ export default function App() {
   const { data: user, isPending, isError } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const returnTo = authReturnTo(useLocation());
+  const location = useLocation();
+  const { pathname, hash } = location;
+  const returnTo = authReturnTo(location);
+  const mainRef = useRef(null);
+  const previousPath = useRef(pathname);
+
+  useLayoutEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    mainRef.current?.focus({ preventScroll: true });
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  // Native details remain independently keyboard-operable. Delegate dismissal
+  // once for the group, including menus in dynamically paginated cards.
+  useEffect(() => {
+    const openOptions = () => document.querySelector('details[name="fragment-post-actions"][open]');
+
+    function dismissOutside(event) {
+      const menu = openOptions();
+      if (menu && !menu.contains(event.target)) menu.open = false;
+    }
+
+    function dismissWithEscape(event) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        document.querySelector('dialog[open]')
+      )
+        return;
+      const menu = openOptions();
+      if (!menu) return;
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector('summary')?.focus({ preventScroll: true });
+    }
+
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissWithEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissWithEscape);
+    };
+  }, []);
+
   const logout = useMutation({
     mutationFn: signOut,
     onSuccess: async () => {
@@ -53,6 +97,17 @@ export default function App() {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className={styles.skipLink}
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus({ preventScroll: true });
+          mainRef.current?.scrollIntoView({ block: 'start' });
+        }}
+      >
+        Skip to content
+      </a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link className={styles.wordmark} to="/" aria-label="Fragment home">
@@ -69,7 +124,7 @@ export default function App() {
                   aria-label="Your profile"
                 >
                   <span className={styles.avatar} aria-hidden="true">
-                    {user.displayName.trim().charAt(0).toUpperCase()}
+                    {avatarInitial(user.displayName)}
                   </span>
                   <span className={styles.identityName}>@{user.username}</span>
                 </Link>
@@ -78,10 +133,12 @@ export default function App() {
                   type="button"
                   className={styles.themeButton}
                   aria-label="Sign out"
+                  title="Sign out"
+                  aria-busy={logout.isPending}
                   onClick={() => logout.mutate()}
                   disabled={logout.isPending}
                 >
-                  <LogOut size={19} />
+                  <LogOut size={19} aria-hidden="true" />
                 </button>
               </>
             ) : (
@@ -96,15 +153,20 @@ export default function App() {
               type="button"
               className={styles.themeButton}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               onClick={toggleTheme}
             >
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+              {theme === 'dark' ? (
+                <Sun size={20} aria-hidden="true" />
+              ) : (
+                <Moon size={20} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.main}>
         <Suspense fallback={<p role="status">Loading…</p>}>
           <Routes>
             <Route path="/" element={<FeedPage />} />

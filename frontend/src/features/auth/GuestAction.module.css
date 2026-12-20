@@ -1,9 +1,11 @@
 .dialog {
-  width: min(420px, calc(100% - 32px));
+  width: min(420px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 16px 64px rgb(0 0 0 / 24%);
@@ -14,7 +16,7 @@
 }
 
 .panel {
-  padding: 22px;
+  padding: clamp(16px, 5vw, 22px);
   display: grid;
   gap: 15px;
 }
@@ -43,10 +45,10 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: var(--control-target);
+  height: var(--control-target);
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: transparent;
   color: var(--text);
 }
@@ -61,12 +63,13 @@
 .secondary {
   flex: 1;
   min-width: max-content;
+  min-height: var(--control-target);
   padding: 11px 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
   font-size: 0.9rem;
   font-weight: 650;
   text-decoration: none;
@@ -88,6 +91,7 @@
   color: var(--muted);
   border: 0;
   padding: 8px;
+  min-height: var(--control-target);
   font-size: 0.86rem;
   text-decoration: underline;
 }
@@ -99,4 +103,10 @@
 
 .dismiss:hover {
   color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    background: var(--accent-hover);
+  }
 }

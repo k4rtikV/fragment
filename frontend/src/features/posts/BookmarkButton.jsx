@@ -64,7 +64,7 @@ export function BookmarkButton({ post, user }) {
         aria-label="Sign in to bookmark post"
         title="Sign in to bookmark post"
       >
-        <Bookmark size={19} />
+        <Bookmark aria-hidden="true" size={19} />
       </GuestAction>
     );
   }
@@ -76,10 +76,11 @@ export function BookmarkButton({ post, user }) {
       aria-pressed={saved}
       aria-label={saved ? 'Remove bookmark' : 'Bookmark post'}
       title={saved ? 'Remove bookmark' : 'Bookmark post'}
+      aria-busy={mutation.isPending}
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(!saved)}
     >
-      <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} />
+      <Bookmark aria-hidden="true" size={19} fill={saved ? 'currentColor' : 'none'} />
     </button>
   );
 }
